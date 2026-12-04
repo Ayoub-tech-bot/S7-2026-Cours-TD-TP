@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unité 1 : Stratégie Big Data et choix d'une plateforme</title>
+<style>body{margin:0;background:#f8fafc;color:#1e293b;font:17px/1.65 system-ui,sans-serif}
+main{max-width:860px;margin:auto;background:#fff;padding:32px 24px}
+h1{color:#1e3a8a;line-height:1.25}h2{color:#1e40af;border-bottom:2px solid #dbeafe;padding-bottom:6px;margin-top:2.2em}h3{color:#334155;margin-top:1.8em}
+nav{background:#eff6ff;border-radius:10px;padding:12px 20px}nav ul{padding-left:18px}a{color:#1d4ed8;text-decoration:none}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;margin:1em 0;font-size:15px}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;vertical-align:top}thead th{background:#dbeafe}tbody th{background:#f1f5f9}caption{font-weight:600;text-align:left}
+pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:14px;line-height:1.5}pre span{color:inherit}code{font-family:ui-monospace,monospace;font-size:.92em}
+:not(pre)>code{background:#f1f5f9;padding:1px 5px;border-radius:4px}
+details{border:1px solid #a7f3d0;background:#f0fdf4;border-radius:8px;padding:10px 16px;margin:1em 0}summary{cursor:pointer;font-weight:700;color:#047857}
+figure{margin:1.5em 0}svg{width:100%;height:auto}
+@media print{nav{display:none}}</style>
+</head>
+<body>
+<main>
+<h1>Unité 1 : Stratégie Big Data et choix d'une plateforme</h1>
+<style>nav ul ul{display:none}</style><nav><strong>Sommaire</strong><ul>
+<li><a href="#objectifs" id="toc-objectifs">Objectifs</a></li>
+<li><a href="#lidée-clé" id="toc-lidée-clé">L'idée clé</a></li>
+<li><a href="#le-fil-rouge-citybike" id="toc-le-fil-rouge-citybike">Le fil rouge : CityBike</a></li>
+<li><a href="#quest-ce-qui-rend-des-données-massives" id="toc-quest-ce-qui-rend-des-données-massives">Qu'est-ce qui rend des données « massives » ?</a></li>
+<li><a href="#une-stratégie-big-data" id="toc-une-stratégie-big-data">Une stratégie Big Data</a></li>
+<li><a href="#les-architectures-de-référence" id="toc-les-architectures-de-référence">Les architectures de référence</a></li>
+<li><a href="#choisir-une-plateforme" id="toc-choisir-une-plateforme">Choisir une plateforme</a></li>
+<li><a href="#cas-réel-uber-du-lac-de-données-à-apache-hudi" id="toc-cas-réel-uber-du-lac-de-données-à-apache-hudi">Cas réel : Uber, du lac de données à Apache Hudi</a></li>
+<li><a href="#idées-reçues" id="toc-idées-reçues">Idées reçues</a></li>
+<li><a href="#à-retenir" id="toc-à-retenir">À retenir</a></li>
+<li><a href="#exercices" id="toc-exercices">Exercices</a></li>
+<li><a href="#quiz" id="toc-quiz">Quiz</a></li>
+</ul></nav>
+<p>Cette unité pose le cadre de tout le cours. Car avant de manipuler Hadoop, Spark ou Kafka, une équipe doit savoir à quelles décisions la plateforme va servir, et pourquoi un outil plutôt qu'un autre. Ainsi, la séance part des données et des décisions, puis arrive aux architectures et au choix des outils que le cours utilise.</p>
+<h2 id="objectifs">Objectifs</h2>
+<p>À la fin de la séance, l'étudiant est censé savoir :</p>
+<ol>
+<li>décrire les données massives par leurs « V » et reconnaître celui qui pose problème ;</li>
+<li>construire une stratégie Big Data qui part des cas d'usage, et non des outils ;</li>
+<li>comparer entrepôt de données, lac de données et lakehouse, ainsi que les architectures lambda et kappa ;</li>
+<li>choisir une plateforme avec une grille de critères écrite, et justifier chaque outil du cours.</li>
+</ol>
+<h2 id="lidée-clé">L'idée clé</h2>
+<p>Une stratégie Big Data commence par les décisions que l'entreprise veut améliorer. Ensuite seulement, la plateforme se choisit, avec des critères écrits à l'avance : le volume, la latence attendue, les compétences de l'équipe et le coût.</p>
+<h2 id="le-fil-rouge-citybike">Le fil rouge : CityBike</h2>
+<p>CityBike exploite 5 000 vélos en libre-service et 400 stations. Le service produit trois sortes de données :</p>
+<ul>
+<li>les <strong>trajets</strong> : départ, arrivée, durée, prix et type d'abonnement, soit environ 30 millions de lignes par an ;</li>
+<li>les <strong>états des stations</strong> : chaque station envoie toutes les 30 secondes son nombre de vélos et de bornes libres ;</li>
+<li>les <strong>données externes</strong> : la météo heure par heure et les jours fériés.</li>
+</ul>
+<p>Les questions posées aux données deviennent de plus en plus exigeantes, de « Combien de trajets par jour ? » à « Quelles stations seront vides dans une heure, et où envoyer les camions de rééquilibrage ? ». De plus, chaque séance ajoute une brique à la même plateforme. CityBike reste une ville fictive : les données des TP proviennent d'un générateur écrit pour le cours, avec des heures de pointe, l'effet de la pluie, une station très fréquentée et quelques données aberrantes.</p>
+<h2 id="quest-ce-qui-rend-des-données-massives">Qu'est-ce qui rend des données « massives » ?</h2>
+<h3 id="les-v-des-données-massives">Les « V » des données massives</h3>
+<p>Des données ne deviennent pas massives à partir d'un nombre de téraoctets. En effet, des données deviennent massives au moment où une seule machine ne suffit plus à les stocker ou à les traiter dans le temps disponible. Trois dimensions expliquent ce dépassement :</p>
+<ul>
+<li>le <strong>volume</strong> : la quantité dépasse le disque ou la mémoire d'une machine, soit des téraoctets ;</li>
+<li>la <strong>vélocité</strong> : les données arrivent en continu, et la réponse est attendue en quelques secondes ;</li>
+<li>la <strong>variété</strong> : des tables, des journaux, du JSON, des images, des textes et des mesures de capteurs doivent être reliés.</li>
+</ul>
+<p>Deux autres V complètent l'analyse. La <strong>véracité</strong> désigne la qualité et la fiabilité des données : une donnée fausse en grand volume reste fausse. La <strong>valeur</strong> désigne ce que les données rapportent : sans valeur, un gros volume représente seulement un coût de stockage. Ainsi, les trois premiers V expliquent pourquoi une machine ne suffit plus, et les deux derniers disent si l'effort en vaut la peine.</p>
+<p>Chez CityBike, l'historique des états de stations relève du volume, l'alerte « station vide » relève de la vélocité, et le croisement des trajets avec la météo et les avis clients relève de la variété.</p>
+<h3 id="monter-en-gamme-ou-répartir">Monter en gamme ou répartir</h3>
+<p>Face à la croissance des données, une équipe dispose de deux options.</p>
+<ul>
+<li><strong>Monter en gamme</strong> (<em>scale up</em>) consiste à acheter une machine plus puissante, avec le même logiciel. Cette option reste simple à exploiter. Cependant, cette option bute sur un plafond physique, et le prix monte plus vite que la puissance.</li>
+<li><strong>Répartir</strong> (<em>scale out</em>) consiste à ajouter des machines ordinaires au besoin. Cette option n'a pas de plafond pratique. Cependant, l'équipe doit alors gérer les pannes, le réseau et la coordination entre les machines.</li>
+</ul>
+<p>Par conséquent, tant qu'une machine suffit, une machine représente le meilleur choix : DuckDB ou pandas traitent des dizaines de gigaoctets sur un portable. Le reste du cours traite des cas où une machine ne suffit plus.</p>
+<p>Le débit des disques montre pourquoi répartir devient nécessaire. Lire 1 To sur un disque à 200 Mo/s demande 5 000 secondes, soit environ 1 h 25, avant même de calculer quoi que ce soit. Cependant, 100 disques lus en parallèle lisent le même téraoctet en 50 secondes, à condition de découper les données et de calculer là où les données se trouvent. Cette idée fonde Hadoop (séance 2) : découper les données en blocs, puis envoyer le calcul vers les blocs.</p>
+<h2 id="une-stratégie-big-data">Une stratégie Big Data</h2>
+<h3 id="la-chaîne-de-valeur-des-données">La chaîne de valeur des données</h3>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 45%" />
+<col style="width: 30%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Maillon</th>
+<th>Outil du cours</th>
+<th>Module</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Collecter</td>
+<td>Kafka</td>
+<td>4</td>
+</tr>
+<tr class="even">
+<td>Stocker</td>
+<td>Le lakehouse Iceberg</td>
+<td>3</td>
+</tr>
+<tr class="odd">
+<td>Préparer</td>
+<td>Spark</td>
+<td>5 et 6</td>
+</tr>
+<tr class="even">
+<td>Analyser</td>
+<td>Spark, Flink</td>
+<td>7 à 9</td>
+</tr>
+<tr class="odd">
+<td>Restituer</td>
+<td>Superset</td>
+<td>10</td>
+</tr>
+</tbody>
+</table></div>
+<p>La valeur des données apparaît seulement au bout de la chaîne : une donnée collectée que personne ne restitue ne sert à rien. De plus, un maillon faible bloque toute la chaîne. Ainsi, une collecte sans contrôle de qualité rend l'analyse fausse, quelle que soit la puissance de Spark.</p>
+<h3 id="une-stratégie-en-quatre-questions">Une stratégie en quatre questions</h3>
+<ol>
+<li><strong>Quels cas d'usage ?</strong> Les décisions à améliorer, ce que chacune rapporte, et le délai de réponse attendu : le lendemain, l'heure ou la minute.</li>
+<li><strong>Quelles données ?</strong> Où les données se trouvent, à qui les données appartiennent, leur qualité, leur volume et leur croissance.</li>
+<li><strong>Quelle organisation ?</strong> Qui construit et exploite la plateforme : ingénieurs de données, analystes, data scientists ? Une seule équipe données pour toute l'entreprise, ou une équipe dans chaque service (<em>data mesh</em>) ?</li>
+<li><strong>Quelle gouvernance ?</strong> Le catalogue des données, leurs propriétaires, leur qualité, les droits d'accès et la conformité au RGPD.</li>
+</ol>
+<p>L'ordre des questions compte. En effet, le délai de réponse attendu représente la question la plus structurante : ce délai décide entre traitement par lots (<em>batch</em>) et temps réel, donc d'une grande partie de l'architecture. Par conséquent, une stratégie commence par un cas d'usage à forte valeur et à faible difficulté : ce premier cas d'usage finance et justifie la suite.</p>
+<h3 id="cinq-niveaux-de-maturité">Cinq niveaux de maturité</h3>
+<p>Une organisation passe en général par cinq niveaux, et chaque niveau répond à une question de plus.</p>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 30%" />
+<col style="width: 25%" />
+<col style="width: 45%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Niveau</th>
+<th>Question</th>
+<th>Chez CityBike</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><ol type="1">
+<li>Rapports manuels</li>
+</ol></td>
+<td>Que s'est-il passé ?</td>
+<td>Un tableur des trajets du mois, rempli à la main</td>
+</tr>
+<tr class="even">
+<td><ol start="2" type="1">
+<li>Entrepôt et tableaux de bord</li>
+</ol></td>
+<td>Que s'est-il passé ?</td>
+<td>Un tableau de bord de fréquentation, mis à jour chaque nuit</td>
+</tr>
+<tr class="odd">
+<td><ol start="3" type="1">
+<li>Analyse en libre-service</li>
+</ol></td>
+<td>Pourquoi ?</td>
+<td>Un analyste croise trajets et météo pour expliquer une baisse de fréquentation</td>
+</tr>
+<tr class="even">
+<td><ol start="4" type="1">
+<li>Modèles prédictifs</li>
+</ol></td>
+<td>Que va-t-il se passer ?</td>
+<td>La prévision de la demande par station et par heure</td>
+</tr>
+<tr class="odd">
+<td><ol start="5" type="1">
+<li>Décisions automatisées en temps réel</li>
+</ol></td>
+<td>Que faire ?</td>
+<td>L'envoi automatique d'un camion vers une station qui se vide</td>
+</tr>
+</tbody>
+</table></div>
+<p>Cette échelle représente un outil pédagogique, et non une norme officielle. La référence reste le modèle de Gartner, qui distingue quatre types d'analyse : descriptive, diagnostique, prédictive et prescriptive. De plus, sauter des niveaux échoue souvent : un modèle prédictif ne vaut rien sur des données dont personne ne garantit la qualité. Ainsi, CityBike vise le niveau 5 pour le rééquilibrage, mais commence par un bon rapport quotidien.</p>
+<h3 id="gouvernance-et-rgpd-les-trajets-sont-des-données-personnelles">Gouvernance et RGPD : les trajets sont des données personnelles</h3>
+<p>Un trajet reste une donnée personnelle, même sans nom : la combinaison domicile-travail identifie souvent une personne. Par conséquent, la gouvernance se décide au début. Car rendre anonymes des données déjà copiées partout coûte bien plus cher.</p>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 30%" />
+<col style="width: 70%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Ce que demande le RGPD</th>
+<th>Ce que fait CityBike</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Finalité définie</td>
+<td>Analyser la fréquentation et rééquilibrer les stations, rien d'autre</td>
+</tr>
+<tr class="even">
+<td>Minimisation</td>
+<td>Station de départ et d'arrivée plutôt que coordonnées GPS ; heure à la seconde, sans trace du parcours</td>
+</tr>
+<tr class="odd">
+<td>Pseudonymisation</td>
+<td>Identifiant d'abonné remplacé dès la collecte</td>
+</tr>
+<tr class="even">
+<td>Durée de conservation</td>
+<td>Détail des trajets gardé 13 mois, puis agrégé</td>
+</tr>
+<tr class="odd">
+<td>Droits des personnes</td>
+<td>Suppression possible d'un abonné (<code>MERGE</code> et <code>DELETE</code> sur les tables Iceberg, module 3)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Les identifiants des données générées pour les TP sont déjà pseudonymisés.</p>
+<h2 id="les-architectures-de-référence">Les architectures de référence</h2>
+<h3 id="trois-façons-de-stocker-pour-analyser">Trois façons de stocker pour analyser</h3>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 16%" />
+<col style="width: 28%" />
+<col style="width: 28%" />
+<col style="width: 28%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Entrepôt de données</th>
+<th>Lac de données</th>
+<th>Lakehouse</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Données</td>
+<td>Structurées, nettoyées</td>
+<td>Brutes, tous formats</td>
+<td>Brutes et structurées</td>
+</tr>
+<tr class="even">
+<td>Schéma</td>
+<td>À l'écriture</td>
+<td>À la lecture</td>
+<td>Tables avec schéma sur fichiers ouverts</td>
+</tr>
+<tr class="odd">
+<td>Stockage</td>
+<td>Format propre à l'éditeur</td>
+<td>Fichiers (HDFS, S3)</td>
+<td>Parquet et format de table (Iceberg)</td>
+</tr>
+<tr class="even">
+<td>Transactions</td>
+<td>Oui</td>
+<td>Non</td>
+<td>Oui</td>
+</tr>
+<tr class="odd">
+<td>Risque</td>
+<td>Coût, rigidité</td>
+<td>« Marécage » inutilisable</td>
+<td>Plus jeune, à gouverner</td>
+</tr>
+</tbody>
+</table></div>
+<p>Un entrepôt de données range les données dans un format propre à l'éditeur du logiciel. Ainsi, seul le moteur de cet éditeur sait lire les données, et changer de moteur oblige à exporter puis à recharger toutes les données. À l'inverse, un lac de données garde des fichiers ouverts, que n'importe quel moteur sait lire. Cependant, un lac de données sans catalogue ni contrôle de qualité devient un marécage : personne ne sait plus ce que contiennent les dossiers.</p>
+<p>Le lakehouse réunit la souplesse du lac (fichiers ouverts, peu coûteux, lisibles par plusieurs moteurs) et la fiabilité de l'entrepôt (transactions, schéma, historique). En effet, le lakehouse ajoute aux fichiers un format de table, Iceberg (module 3). Le lakehouse représente l'architecture cible de CityBike.</p>
+<h3 id="schéma-à-lécriture-ou-à-la-lecture">Schéma à l'écriture ou à la lecture</h3>
+<p>La question porte sur le moment où l'on vérifie que les données ont la forme attendue : noms de colonnes, types, champs obligatoires.</p>
+<p><strong>Schéma à l'écriture.</strong> La table vérifie chaque ligne à l'entrée, une fois pour toutes. Ainsi, une ligne où <code>duration_s</code> vaut <code>"12 min"</code> est refusée, car la table attend un nombre, et chaque lecteur peut faire confiance aux données. Cependant, l'équipe doit décider de la structure avant l'arrivée des données : un champ nouveau, par exemple <code>battery_level</code> envoyé par les stations, reste perdu tant que la table n'a pas été modifiée.</p>
+<p><strong>Schéma à la lecture.</strong> Les fichiers sont copiés tels quels, et la structure apparaît seulement au moment de la lecture : <code>spark.read.json</code> devine alors les colonnes. Ainsi, rien n'est perdu et le stockage reste immédiat. Cependant, chaque lecteur refait la vérification pour lui-même, et deux lecteurs peuvent conclure différemment. Si une mise à jour des bornes renomme <code>bikes_available</code> en <code>num_bikes</code> en mars, un lecteur qui l'ignore obtient des valeurs vides pour mars. De même, un analyste qui lit <code>duration_s</code> comme du texte et un data scientist qui lit <code>duration_s</code> comme un nombre trouvent deux durées moyennes différentes.</p>
+<p>En pratique, les deux approches se combinent : une zone brute gardée telle quelle, puis des tables propres et vérifiées, alimentées chaque nuit. De plus, le lakehouse vérifie à l'écriture comme un entrepôt, mais ajouter une colonne ne réécrit aucun fichier (<code>ALTER TABLE</code> au TP 2). Les données de CityBike contiennent volontairement quelques lignes aberrantes, pour que ce nettoyage ait du travail au TP 3.</p>
+<h3 id="le-lakehouse-des-fichiers-ouverts-plusieurs-moteurs">Le lakehouse : des fichiers ouverts, plusieurs moteurs</h3>
+<p>Le lakehouse repose sur trois couches :</p>
+<ul>
+<li>des <strong>fichiers Parquet sur un stockage objet</strong> : Amazon S3, Azure Data Lake Storage ou Google Cloud Storage, et SeaweedFS en TP ;</li>
+<li>un <strong>format de table</strong>, Iceberg, qui apporte le schéma, les transactions, les instantanés et le catalogue ;</li>
+<li>des <strong>moteurs</strong> qui lisent les mêmes tables : Spark (batch, flux, apprentissage), Trino (SQL interactif), Flink (temps réel) et DuckDB (sur un portable).</li>
+</ul>
+<p>Ainsi, le stockage et le calcul restent séparés : les données restent dans des fichiers ouverts, et chaque moteur lit ces fichiers selon son besoin. Par conséquent, changer de moteur ne demande pas de recopier les données, ce qui protège aussi contre la dépendance à un fournisseur.</p>
+<h3 id="batch-et-temps-réel-lambda-ou-kappa">Batch et temps réel : lambda ou kappa</h3>
+<p>L'architecture <strong>lambda</strong> fait tourner deux chaînes en parallèle : une chaîne batch, exacte mais lente, et une chaîne de flux, rapide mais approchée, fusionnées à la lecture. L'architecture lambda fonctionne. Cependant, l'équipe écrit et maintient deux fois la même logique. En effet, lambda représente la réponse historique, au temps où les moteurs de flux restaient approximatifs.</p>
+<p>L'architecture <strong>kappa</strong> traite tout comme un flux : l'historique représente un flux rejoué depuis le début d'un journal durable, Kafka (module 4), avec un seul moteur et un seul code. De plus, Spark et Flink exécutent aujourd'hui le même code en batch et en flux, ce qui efface la frontière entre les deux (modules 7 et 9). En pratique, beaucoup d'architectures restent hybrides : un lakehouse pour l'historique, alimenté en continu.</p>
+<h2 id="choisir-une-plateforme">Choisir une plateforme</h2>
+<h3 id="la-grille-de-choix">La grille de choix</h3>
+<p>Une équipe écrit la grille et ses pondérations avant de comparer les offres. Car une grille écrite après coup sert seulement à justifier un choix déjà fait. Chaque critère reçoit un poids, par exemple de 1 à 3, et chaque option une note de 1 à 5 ; la justification de chaque note reste écrite.</p>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 30%" />
+<col style="width: 70%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Critère</th>
+<th>Questions à poser</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Volume et croissance</td>
+<td>Combien aujourd'hui, et dans trois ans ? Une machine suffit-elle ?</td>
+</tr>
+<tr class="even">
+<td>Latence</td>
+<td>Le lendemain, la minute, la seconde ?</td>
+</tr>
+<tr class="odd">
+<td>Compétences</td>
+<td>SQL, Python ? Qui exploitera la plateforme ?</td>
+</tr>
+<tr class="even">
+<td>Mode d'exploitation</td>
+<td>Sur site, cloud en infrastructure, service managé ?</td>
+</tr>
+<tr class="odd">
+<td>Coût total</td>
+<td>Licences, machines, stockage, personnes, sortie des données du cloud</td>
+</tr>
+<tr class="even">
+<td>Ouverture</td>
+<td>Formats ouverts, réversibilité, dépendance à un fournisseur</td>
+</tr>
+<tr class="odd">
+<td>Conformité</td>
+<td>Localisation des données, RGPD, souveraineté</td>
+</tr>
+</tbody>
+</table></div>
+<p>Le coût total oublie souvent les personnes : une plateforme open source sur site coûte peu en licences, mais demande une équipe. De plus, cette grille resservira à l'examen, dans l'étude de cas, et dans le projet, pour la note de choix de plateforme.</p>
+<h3 id="sur-site-cloud-ou-service-managé">Sur site, cloud ou service managé</h3>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 40%" />
+<col style="width: 35%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Option</th>
+<th>Ce que l'option apporte</th>
+<th>Ce que l'option demande</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Sur site, open source</td>
+<td>Pas de licence, contrôle total, données chez soi</td>
+<td>Une équipe pour installer, mettre à jour et surveiller</td>
+</tr>
+<tr class="even">
+<td>Cloud en infrastructure</td>
+<td>Machines louées à la demande, stockage objet élastique</td>
+<td>L'équipe exploite encore les logiciels elle-même</td>
+</tr>
+<tr class="odd">
+<td>Service managé (Databricks, Amazon EMR, Google Dataproc, Microsoft Fabric)</td>
+<td>Exploitation réduite</td>
+<td>Une facture et une dépendance plus fortes</td>
+</tr>
+</tbody>
+</table></div>
+<p>Aucune option ne représente une bonne réponse universelle. Ainsi, une petite équipe sans administrateurs système gagne souvent à prendre un service managé, alors qu'une administration soumise à des contraintes de souveraineté choisira plutôt le sur site ou un cloud qualifié. Cependant, les formats ouverts (Parquet, Iceberg) limitent le risque de chaque option : les données restent lisibles si l'équipe change de moteur ou de fournisseur.</p>
+<h3 id="le-choix-de-citybike">Le choix de CityBike</h3>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 35%" />
+<col style="width: 15%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Cas d'usage</th>
+<th>Latence</th>
+<th>Ce qui en découle</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Rapport quotidien de fréquentation</td>
+<td>Le lendemain</td>
+<td>Batch Spark sur le lakehouse, orchestré par Airflow</td>
+</tr>
+<tr class="even">
+<td>Prévision de la demande par station</td>
+<td>L'heure</td>
+<td>Spark MLlib, réentraîné chaque nuit</td>
+</tr>
+<tr class="odd">
+<td>Alerte « station vide »</td>
+<td>La minute</td>
+<td>Flux Kafka traité par Flink</td>
+</tr>
+</tbody>
+</table></div>
+<p>Les 30 millions de trajets par an tiendraient sur une machine. Cependant, l'historique des états de stations et le temps réel sur plusieurs villes ne tiennent pas sur une machine. Par conséquent, CityBike choisit un lakehouse open source, Kafka pour les flux, Spark pour le batch et l'apprentissage, et Flink pour les alertes. Ce choix part des cas d'usage et des latences, et non des outils.</p>
+<h3 id="pourquoi-les-outils-du-cours">Pourquoi les outils du cours</h3>
+<p>La même grille justifie chaque outil des TP : le volume et la latence choisissent le moteur, l'ouverture choisit le stockage.</p>
+<p><strong>Quatre moteurs, quatre besoins.</strong></p>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 15%" />
+<col style="width: 65%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Moteur</th>
+<th>Quand le choisir</th>
+<th>TP</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>DuckDB</td>
+<td>Une machine suffit : une base de données analytique sans serveur, dans le processus Python, pour explorer, tester, ou pour la médiathèque de l'exercice 1.3</td>
+<td>TP 0 et 2</td>
+</tr>
+<tr class="even">
+<td>Trino</td>
+<td>Du SQL interactif, à plusieurs : un moteur SQL distribué qui interroge le lakehouse là où les données se trouvent, sans les copier</td>
+<td>TP 2</td>
+</tr>
+<tr class="odd">
+<td>Spark</td>
+<td>Les gros traitements : batch, SQL, flux, apprentissage et graphes avec une seule API Python ; le moteur le plus demandé en entreprise</td>
+<td>TP 1, 3 à 6</td>
+</tr>
+<tr class="even">
+<td>Flink</td>
+<td>Le vrai temps réel : chaque événement est traité dès son arrivée, avec un état et des minuteurs par station, pour l'alerte « station vide »</td>
+<td>TP 7</td>
+</tr>
+</tbody>
+</table></div>
+<p>Les quatre moteurs lisent les mêmes tables Iceberg : on choisit le moteur selon le besoin, sans déplacer les données. De plus, Spark sait aussi traiter des flux, mais par micro-lots : le TP 7 mesure la différence avec Flink.</p>
+<p><strong>Stocker : des formats ouverts sur du stockage objet.</strong></p>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 15%" />
+<col style="width: 45%" />
+<col style="width: 40%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Brique</th>
+<th>Ce que la brique apporte</th>
+<th>Pourquoi ce choix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Parquet</td>
+<td>Des fichiers en colonnes, compressés, avec le minimum et le maximum de chaque colonne : on ne lit que ce qui sert</td>
+<td>Le standard ouvert, lu par tous les moteurs ; bien plus petit et plus rapide que le CSV (mesuré au TP 2)</td>
+</tr>
+<tr class="even">
+<td>Iceberg</td>
+<td>Une vraie table sur des fichiers : transactions, schéma qui évolue, partitions, instantanés</td>
+<td>Un projet Apache neutre, lu et écrit par Spark, Trino et Flink, lu par DuckDB ; Delta Lake et Hudi répondent au même besoin</td>
+</tr>
+<tr class="odd">
+<td>SeaweedFS</td>
+<td>Un stockage objet compatible S3, sur le portable</td>
+<td>Léger, sous licence Apache 2.0 ; en production, S3 ou un équivalent, sans changer les tables</td>
+</tr>
+<tr class="even">
+<td>PostgreSQL</td>
+<td>Le catalogue Iceberg : où se trouve la version courante de chaque table</td>
+<td>Une base de données que tout le monde connaît : aucun service de catalogue de plus à faire tourner</td>
+</tr>
+</tbody>
+</table></div>
+<p>Le stockage et le calcul restent séparés : les données restent dans des formats que n'importe quel moteur sait lire. Ainsi, le critère « ouverture » de la grille décide du stockage. Iceberg a été préféré à Delta Lake et à Hudi pour sa prise en charge par le plus grand nombre de moteurs, et parce que la fondation Apache gouverne le projet.</p>
+<p><strong>Collecter, servir, orchestrer, restituer.</strong></p>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 15%" />
+<col style="width: 40%" />
+<col style="width: 45%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Outil</th>
+<th>Son rôle chez CityBike</th>
+<th>Pourquoi cet outil</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Kafka</td>
+<td>Recevoir les états des stations, toutes les 30 secondes, dans un journal rejouable</td>
+<td>Le standard de la collecte en flux ; Kafka rend l'architecture kappa possible (module 4, TP 5 et 7)</td>
+</tr>
+<tr class="even">
+<td>Cassandra</td>
+<td>Servir l'état courant de chaque station, en lecture très rapide</td>
+<td>Une base de données distribuée sans nœud maître, faite pour les écritures massives (TP 5)</td>
+</tr>
+<tr class="odd">
+<td>Airflow</td>
+<td>Enchaîner et planifier les traitements de la nuit</td>
+<td>L'orchestrateur open source le plus répandu ; les traitements s'écrivent en Python (projet)</td>
+</tr>
+<tr class="even">
+<td>Superset</td>
+<td>Les tableaux de bord, branchés sur Trino</td>
+<td>Une alternative open source à Tableau et Power BI (module 10 et projet)</td>
+</tr>
+<tr class="odd">
+<td>Hadoop</td>
+<td>HDFS, YARN et MapReduce, au TP 1 seulement</td>
+<td>Ses idées (blocs, localité, map, shuffle, reduce) se retrouvent dans tous les moteurs actuels, et des clusters Hadoop tournent encore</td>
+</tr>
+</tbody>
+</table></div>
+<p>Ces outils ont des points communs : un développement open source sous licence Apache, des formats ouverts, un usage possible sur un portable et une forte demande en entreprise. Hadoop ne représente plus le choix d'une nouvelle plateforme. Cependant, le cours étudie Hadoop, car ses concepts expliquent tous les autres moteurs, et parce que le programme le demande.</p>
+<p><strong>Les outils du programme, et leurs successeurs.</strong></p>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 25%" />
+<col style="width: 55%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Dans le programme</th>
+<th>Dans le cours</th>
+<th>Pourquoi</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>MapReduce</td>
+<td>Spark</td>
+<td>Les résultats intermédiaires restent en mémoire, avec un seul plan pour tout le calcul : plus rapide, et moins de code (mesuré au TP 1)</td>
+</tr>
+<tr class="even">
+<td>Hive, Pig, Impala</td>
+<td>Trino, Spark SQL, DuckDB</td>
+<td>Du SQL standard sur le lakehouse, sans cluster Hadoop</td>
+</tr>
+<tr class="odd">
+<td>HBase</td>
+<td>Cassandra</td>
+<td>La même famille de bases de données orientées colonnes, sans HDFS ni ZooKeeper : plus simple à faire tourner</td>
+</tr>
+<tr class="even">
+<td>Sqoop, Flume</td>
+<td>Kafka et Kafka Connect</td>
+<td>Sqoop est retiré depuis 2021 ; Kafka Connect copie depuis les bases de données et collecte les journaux</td>
+</tr>
+<tr class="odd">
+<td>Mahout</td>
+<td>Spark MLlib</td>
+<td>Intégré à Spark, en Python, sur les mêmes DataFrames</td>
+</tr>
+</tbody>
+</table></div>
+<p>Chaque outil historique est présenté, puis le cours pratique son successeur. Car les concepts restent, alors que les outils changent. Ainsi, un étudiant qui rencontrera Hive ou HBase en entreprise retrouvera les concepts appris ici : partitions, colonnes larges, map et reduce.</p>
+<h2 id="cas-réel-uber-du-lac-de-données-à-apache-hudi">Cas réel : Uber, du lac de données à Apache Hudi</h2>
+<p>Uber a bâti un lac de données sur Hadoop pour analyser des milliards de trajets. Cependant, un trajet corrigé ou un paiement reçu après coup obligeait à réécrire des partitions entières. Uber a donc créé Apache Hudi, un format de table qui permet des mises à jour et des lectures incrémentales sur des fichiers, puis a confié Hudi à la fondation Apache.</p>
+<p>Ainsi, le passage du lac au lakehouse vient d'un besoin métier, mettre à jour sans tout réécrire, et non d'une mode. De plus, Hudi, Iceberg (créé chez Netflix, module 3) et Delta Lake (créé chez Databricks) répondent au même problème ; le cours utilise Iceberg, pris en charge par Spark, Trino, Flink et DuckDB.</p>
+<h2 id="idées-reçues">Idées reçues</h2>
+<dl>
+<dt><strong>« Big Data veut dire Hadoop. »</strong></dt>
+<dd>
+<p>Hadoop a été la première plateforme répandue. Cependant, les plateformes récentes reposent sur le stockage objet, Spark et Flink.</p>
+</dd>
+<dt><strong>« Plus on stocke, mieux c'est. »</strong></dt>
+<dd>
+<p>Sans cas d'usage ni gouvernance, le lac devient un marécage. De plus, le RGPD impose de ne garder que ce qui sert une finalité.</p>
+</dd>
+<dt><strong>« Le temps réel est toujours préférable. »</strong></dt>
+<dd>
+<p>Le temps réel coûte plus cher à construire et à exploiter. Ainsi, un rapport lu chaque matin n'a pas besoin de temps réel.</p>
+</dd>
+</dl>
+<h2 id="à-retenir">À retenir</h2>
+<ol>
+<li>Des données deviennent massives quand une machine ne suffit plus, en volume, en vélocité ou en variété.</li>
+<li>Une stratégie part des décisions à améliorer et de leur délai de réponse, puis des données et de la gouvernance.</li>
+<li>Le lakehouse met des transactions et un schéma sur des fichiers ouverts, lisibles par plusieurs moteurs.</li>
+<li>Une plateforme se choisit avec une grille écrite avant de comparer ; chaque outil du cours répond à un besoin.</li>
+</ol>
+<h2 id="exercices">Exercices</h2>
+<p>Chaque exercice est suivi de son corrigé : cherchez la réponse avant d'ouvrir le corrigé.</p>
+<h3 id="question-douverture">Question d'ouverture</h3>
+<p>Un analyste ouvre chaque matin un fichier de 2 Go de ventes sur son portable. Ce fichier relève-t-il du Big Data ? Répondez par oui, par non ou par « ça dépend », puis justifiez votre réponse en une phrase.</p>
+<details><summary>Corrigé</summary>
+<p><strong>Non.</strong> 2 Go tiennent dans la mémoire d'un portable : DuckDB lit un tel fichier en quelques secondes. Le même fichier relèverait du Big Data dans trois cas :</p>
+<ul>
+<li>le fichier arrive chaque minute, avec une réponse attendue tout de suite (vélocité) ;</li>
+<li>le fichier doit être croisé avec des téraoctets d'historique (volume) ;</li>
+<li>le fichier doit être relié à des photos, des avis clients et des journaux (variété).</li>
+</ul>
+<p>La réponse « ça dépend » montre une bonne intuition. En effet, le critère ne dépend pas de la taille du fichier, mais du moment où une machine ne suffit plus. Ainsi, le fichier de 2 Go reste un cas pour une seule machine, et une seule machine représente le bon choix tant qu'elle suffit.</p>
+</details>
+<h3 id="exercice-1.1-quel-v">Exercice 1.1 : quel V ?</h3>
+<p>Pour chaque situation, dites quel V pose problème.</p>
+<ol type="a">
+<li>2 To de journaux web produits chaque jour.</li>
+<li>Des capteurs qui envoient une mesure par seconde, avec une alerte attendue en 5 secondes.</li>
+<li>Des avis clients, des photos et des tickets de caisse à croiser.</li>
+</ol>
+<details><summary>Corrigé</summary>
+<ol type="a">
+<li><strong>Volume.</strong> 2 To par jour font plus de 700 To par an : ni le disque ni la mémoire d'une machine ne suffisent.</li>
+<li><strong>Vélocité.</strong> Le flux ne s'arrête jamais, et l'alerte est attendue en 5 secondes : il faut traiter les mesures en continu. Une mesure par seconde représente peu de données ; le problème vient du délai de 5 secondes, et non du volume.</li>
+<li><strong>Variété.</strong> Des textes, des images et des tables à relier : des formats et des structures qui n'ont rien en commun.</li>
+</ol>
+<p>Un V manque à l'appel : la <strong>véracité</strong>. Dans le cas (c), des tickets de caisse mal saisis faussent toute l'analyse, quel que soit l'outil.</p>
+</details>
+<h3 id="exercice-1.2-trois-mesures-rgpd">Exercice 1.2 : trois mesures RGPD</h3>
+<p>CityBike veut ouvrir l'historique des trajets à une équipe d'analystes de la mairie. Citez trois mesures à appliquer avant de donner l'accès aux analystes et, pour chaque mesure, le principe du RGPD qu'elle sert.</p>
+<details><summary>Corrigé</summary>
+<p>Trois mesures suffisent ; l'important consiste à relier chaque mesure à un principe.</p>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 55%" />
+<col style="width: 45%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Mesure possible</th>
+<th>Principe du RGPD qu'elle sert</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Pseudonymiser l'identifiant d'abonné</td>
+<td>Sécurité, et minimisation : les analystes n'ont pas à savoir qui roule</td>
+</tr>
+<tr class="even">
+<td>Donner la station plutôt que les coordonnées GPS, et l'heure arrondie au quart d'heure</td>
+<td>Minimisation des données</td>
+</tr>
+<tr class="odd">
+<td>Ne donner que des agrégats, ou un échantillon</td>
+<td>Minimisation des données</td>
+</tr>
+<tr class="even">
+<td>Fixer une durée d'accès et de conservation</td>
+<td>Limitation de la conservation</td>
+</tr>
+<tr class="odd">
+<td>Restreindre l'accès aux tables détaillées, et journaliser cet accès</td>
+<td>Intégrité et confidentialité (sécurité)</td>
+</tr>
+<tr class="even">
+<td>Écrire la finalité dans une convention avec la mairie</td>
+<td>Limitation des finalités</td>
+</tr>
+</tbody>
+</table></div>
+<p>Attention : un trajet pseudonymisé reste une donnée personnelle. Car avec l'heure et les stations, un trajet domicile-travail identifie souvent une personne. Seules des données vraiment anonymes, comme des agrégats suffisamment larges, sortent du RGPD.</p>
+</details>
+<h3 id="exercice-1.3-une-grille-pour-la-médiathèque">Exercice 1.3 : une grille pour la médiathèque</h3>
+<p>Une médiathèque veut analyser 200 Go d'emprunts par an, une fois par mois. L'équipe compte deux analystes qui connaissent SQL, et aucun administrateur système. Proposez une plateforme et justifiez votre choix avec trois critères de la grille.</p>
+<details><summary>Corrigé</summary>
+<p><strong>Une seule machine</strong> : DuckDB ou PostgreSQL, et un outil de tableaux de bord, sans cluster.</p>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 40%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Critère (poids)</th>
+<th>Une machine</th>
+<th>Cluster Spark</th>
+<th>Service managé</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Volume : 200 Go (× 3)</td>
+<td>5</td>
+<td>5</td>
+<td>5</td>
+</tr>
+<tr class="even">
+<td>Latence : mensuelle (× 2)</td>
+<td>5</td>
+<td>5</td>
+<td>5</td>
+</tr>
+<tr class="odd">
+<td>Compétences : SQL, pas d'administrateur (× 3)</td>
+<td>5</td>
+<td>1</td>
+<td>3</td>
+</tr>
+<tr class="even">
+<td>Coût total (× 2)</td>
+<td>5</td>
+<td>1</td>
+<td>2</td>
+</tr>
+<tr class="odd">
+<td><strong>Total sur 50</strong></td>
+<td><strong>50</strong></td>
+<td><strong>30</strong></td>
+<td><strong>38</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Les notes donnent un exemple : la justification écrite de chaque critère compte davantage. 200 Go tiennent sur un disque ; une analyse par mois n'a besoin d'aucune vitesse particulière ; deux analystes SQL sans administrateur ne peuvent pas exploiter un cluster. Par conséquent, une plateforme distribuée coûterait plus cher sans rien apporter : le meilleur choix ne relève pas toujours du Big Data.</p>
+</details>
+<h2 id="quiz">Quiz</h2>
+<ol>
+<li>L'architecture kappa : (a) sépare batch et temps réel ; (b) traite tout comme un flux rejouable ; (c) n'utilise pas de stockage ; (d) impose Hadoop.</li>
+<li>Le lakehouse ajoute au lac de données : (a) des transactions et un schéma sur des fichiers ouverts ; (b) un moteur propriétaire ; (c) un stockage en mémoire ; (d) la suppression des fichiers Parquet.</li>
+<li><em>Scale out</em> signifie : (a) acheter une machine plus puissante ; (b) répartir sur plusieurs machines ; (c) compresser les données ; (d) passer au cloud.</li>
+<li>Le premier pas d'une stratégie Big Data consiste à : (a) choisir le moteur ; (b) recruter ;
+<ol start="3" type="a">
+<li>lister les décisions à améliorer ; (d) tout stocker.</li>
+</ol></li>
+<li>Quel V désigne la fiabilité des données ? (a) volume ; (b) vélocité ; (c) véracité ;
+<ol start="4" type="a">
+<li>variété.</li>
+</ol></li>
+</ol>
+<details><summary>Corrigé</summary>
+<ol>
+<li><strong>(b)</strong> L'architecture kappa traite tout comme un flux rejouable : l'historique représente un flux rejoué depuis le début du journal (Kafka), avec un seul code.</li>
+<li><strong>(a)</strong> Le lakehouse ajoute des transactions et un schéma sur des fichiers ouverts : Iceberg sur Parquet apporte la fiabilité de l'entrepôt et l'ouverture du lac.</li>
+<li><strong>(b)</strong> <em>Scale out</em> signifie répartir sur plusieurs machines ordinaires ; monter en gamme correspond au <em>scale up</em>.</li>
+<li><strong>(c)</strong> Le premier pas consiste à lister les décisions à améliorer : les décisions et leur délai de réponse d'abord, les outils ensuite.</li>
+<li><strong>(c)</strong> La véracité désigne la qualité et la fiabilité des données ; la valeur dit si l'effort en vaut la peine.</li>
+</ol>
+<p>Une erreur ? Les questions 3 et 5 renvoient à la partie sur les données massives, la question 4 à la stratégie, et les questions 1 et 2 aux architectures.</p>
+</details>
+</main>
+</body>
+</html>

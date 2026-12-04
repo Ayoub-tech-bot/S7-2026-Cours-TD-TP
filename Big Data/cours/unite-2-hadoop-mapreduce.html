@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unité 2 : Hadoop et MapReduce, les fondations et leurs limites</title>
+<style>body{margin:0;background:#f8fafc;color:#1e293b;font:17px/1.65 system-ui,sans-serif}
+main{max-width:860px;margin:auto;background:#fff;padding:32px 24px}
+h1{color:#1e3a8a;line-height:1.25}h2{color:#1e40af;border-bottom:2px solid #dbeafe;padding-bottom:6px;margin-top:2.2em}h3{color:#334155;margin-top:1.8em}
+nav{background:#eff6ff;border-radius:10px;padding:12px 20px}nav ul{padding-left:18px}a{color:#1d4ed8;text-decoration:none}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;margin:1em 0;font-size:15px}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;vertical-align:top}thead th{background:#dbeafe}tbody th{background:#f1f5f9}caption{font-weight:600;text-align:left}
+pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow-x:auto;font-size:14px;line-height:1.5}pre span{color:inherit}code{font-family:ui-monospace,monospace;font-size:.92em}
+:not(pre)>code{background:#f1f5f9;padding:1px 5px;border-radius:4px}
+details{border:1px solid #a7f3d0;background:#f0fdf4;border-radius:8px;padding:10px 16px;margin:1em 0}summary{cursor:pointer;font-weight:700;color:#047857}
+figure{margin:1.5em 0}svg{width:100%;height:auto}
+@media print{nav{display:none}}</style>
+</head>
+<body>
+<main>
+<h1>Unité 2 : Hadoop et MapReduce, les fondations et leurs limites</h1>
+<style>nav ul ul{display:none}</style><nav><strong>Sommaire</strong><ul>
+<li><a href="#objectifs" id="toc-objectifs">Objectifs</a></li>
+<li><a href="#lidée-clé" id="toc-lidée-clé">L'idée clé</a></li>
+<li><a href="#hadoop-en-bref" id="toc-hadoop-en-bref">Hadoop en bref</a></li>
+<li><a href="#mapreduce-du-problème-à-lalgorithme" id="toc-mapreduce-du-problème-à-lalgorithme">MapReduce : du problème à l'algorithme</a></li>
+<li><a href="#les-limites-de-mapreduce" id="toc-les-limites-de-mapreduce">Les limites de MapReduce</a></li>
+<li><a href="#le-passage-à-spark" id="toc-le-passage-à-spark">Le passage à Spark</a></li>
+<li><a href="#cas-réel-yahoo-et-hadoop" id="toc-cas-réel-yahoo-et-hadoop">Cas réel : Yahoo! et Hadoop</a></li>
+<li><a href="#idées-reçues" id="toc-idées-reçues">Idées reçues</a></li>
+<li><a href="#à-retenir" id="toc-à-retenir">À retenir</a></li>
+<li><a href="#exercices" id="toc-exercices">Exercices</a></li>
+<li><a href="#quiz" id="toc-quiz">Quiz</a></li>
+</ul></nav>
+<h2 id="objectifs">Objectifs</h2>
+<p>À la fin de la séance, vous êtes censés savoir :</p>
+<ol>
+<li>décrire l'architecture de HDFS et de YARN, et le rôle de chaque composant ;</li>
+<li>décomposer un calcul en étapes map, shuffle et reduce, avec combiner et partitioner ;</li>
+<li>expliquer pourquoi MapReduce a été remplacé par des moteurs comme Spark.</li>
+</ol>
+<h2 id="lidée-clé">L'idée clé</h2>
+<p>Hadoop a posé les principes de tout traitement distribué : découper les données en blocs répliqués, envoyer le calcul là où se trouvent les données, et regrouper les résultats par clé. Cependant, MapReduce écrit tout sur disque entre deux étapes, ce qui rend MapReduce lent pour les traitements à plusieurs étapes et pour les algorithmes itératifs.</p>
+<h2 id="hadoop-en-bref">Hadoop en bref</h2>
+<h3 id="doù-vient-hadoop">D'où vient Hadoop</h3>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 12%" />
+<col style="width: 88%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Année</th>
+<th>Événement</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2003</td>
+<td>Google publie GFS, son système de fichiers distribué.</td>
+</tr>
+<tr class="even">
+<td>2004</td>
+<td>Google publie MapReduce, son modèle de calcul.</td>
+</tr>
+<tr class="odd">
+<td>2006</td>
+<td>Hadoop, version open source de ces deux idées, se développe à grande échelle chez Yahoo!.</td>
+</tr>
+<tr class="even">
+<td>2008</td>
+<td>Hadoop devient un projet de premier niveau de la fondation Apache.</td>
+</tr>
+<tr class="odd">
+<td>2013</td>
+<td>Hadoop 2 et YARN : la gestion des ressources se sépare du modèle de calcul.</td>
+</tr>
+<tr class="even">
+<td>2017</td>
+<td>Hadoop 3 : codes d'effacement, plusieurs NameNodes.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Doug Cutting et Mike Cafarella écrivent la première version de Hadoop pour le moteur de recherche Nutch. Le nom Hadoop vient de l'éléphant en peluche du fils de Doug Cutting. De plus, les codes d'effacement (<em>erasure coding</em>) de Hadoop 3 protègent les données avec moins de copies que la réplication.</p>
+<h3 id="trois-briques-empilées">Trois briques empilées</h3>
+<p>Hadoop se lit de bas en haut, en trois briques :</p>
+<ul>
+<li><strong>HDFS stocke</strong> : un système de fichiers réparti sur les disques de toutes les machines, avec des blocs répliqués ;</li>
+<li><strong>YARN alloue</strong> : le gestionnaire de ressources répartit la mémoire et les cœurs du cluster entre les applications ;</li>
+<li><strong>MapReduce calcule</strong> : le modèle de calcul map, shuffle et reduce, exécuté par des tâches que YARN lance.</li>
+</ul>
+<p>YARN a séparé l'allocation des ressources du modèle de calcul. Ainsi, Spark a pu tourner sur un cluster Hadoop sans passer par MapReduce. Dans les nouvelles plateformes, le stockage objet remplace souvent HDFS (module 3), et Kubernetes remplace souvent YARN. Cependant, HDFS et YARN tournent encore dans de nombreux clusters d'entreprise.</p>
+<h3 id="hdfs-un-namenode-des-datanodes">HDFS : un NameNode, des DataNodes</h3>
+<p>HDFS repose sur deux rôles :</p>
+<ul>
+<li>le <strong>NameNode</strong> connaît l'arborescence des fichiers et l'emplacement de chaque bloc ;</li>
+<li>les <strong>DataNodes</strong> stockent les blocs, et signalent leur présence au NameNode toutes les 3 secondes (<em>heartbeat</em>). Un DataNode silencieux est déclaré mort, et le NameNode fait recopier ses blocs ailleurs.</li>
+</ul>
+<p>Pour lire un fichier, le client (<code>hdfs dfs</code>, Spark) demande d'abord l'emplacement des blocs au NameNode, puis lit directement les DataNodes. Ainsi, le NameNode ne voit passer aucune donnée : le NameNode indique seulement où lire.</p>
+<p>Le NameNode garde les métadonnées en mémoire, ce qui explique le problème des petits fichiers (partie 03). Cependant, le NameNode écrit aussi l'arborescence et la liste des blocs de chaque fichier sur son disque, dans deux fichiers : <strong>fsimage</strong>, une photo complète, et <strong>edits</strong>, le journal de chaque modification. En revanche, l'emplacement des copies de chaque bloc n'est jamais écrit sur disque : au redémarrage, le NameNode reconstruit cet emplacement à partir des rapports de blocs envoyés par les DataNodes, et reste en lecture seule (<em>safe mode</em>) tant que la plupart des blocs ne sont pas signalés.</p>
+<p><strong>Question.</strong> Le NameNode tombe en panne. Les données sont-elles perdues ? HDFS répond-il encore ?</p>
+<details><summary>Réponse</summary>
+<p>Les deux questions ont des réponses différentes.</p>
+<ul>
+<li><strong>Les métadonnées ne sont pas perdues</strong> : fsimage et edits les conservent sur le disque du NameNode, et les blocs restent sur les DataNodes.</li>
+<li><strong>HDFS ne répond plus</strong> : tant que le NameNode est arrêté, aucun client ne peut ouvrir, lister ou écrire un fichier. Le redémarrage prend du temps : charger fsimage, rejouer edits, puis attendre les rapports de blocs.</li>
+</ul>
+<p>Écrire sur disque protège donc contre la perte des données, mais pas contre l'arrêt du service. Par conséquent, Hadoop 2 a ajouté un NameNode de secours (<em>standby</em>), qui lit le même journal en continu et prend le relais en quelques secondes ; Hadoop 3 accepte plusieurs NameNodes de secours. Attention au piège du nom : le <strong>Secondary NameNode</strong> ne représente pas une sauvegarde. Le Secondary NameNode fusionne seulement fsimage et edits à intervalles réguliers.</p>
+</details>
+<h3 id="blocs-et-réplication">Blocs et réplication</h3>
+<p>HDFS découpe chaque fichier en blocs de 128 Mo, et copie chaque bloc sur plusieurs machines, trois par défaut. Par exemple, un fichier de 300 Mo donne trois blocs : deux blocs de 128 Mo et un dernier bloc de 44 Mo. Le dernier bloc n'occupe que sa taille réelle, et non 128 Mo. Ainsi, le fichier occupe 3 blocs, 9 copies et 900 Mo de disque.</p>
+<p>La règle de placement par défaut tient compte des baies (<em>rack awareness</em>) : une copie sur la machine qui écrit, et deux copies dans une autre baie. Par conséquent, la panne d'un commutateur, qui coupe toute une baie, ne fait perdre aucun bloc.</p>
+<p>La taille de 128 Mo représente la valeur par défaut (<code>dfs.blocksize</code>) ; Hadoop 1 utilisait 64 Mo. Un client peut choisir une autre taille au moment d'écrire un fichier, au minimum 1 Mo. Cependant, un fichier existant garde sa taille de bloc.</p>
+<p>Enfin, HDFS est pensé pour de gros fichiers lus en entier : écrire une fois, lire souvent. Ainsi, on ne modifie pas un fichier HDFS en son milieu.</p>
+<h3 id="yarn-qui-obtient-la-mémoire-et-les-cœurs">YARN : qui obtient la mémoire et les cœurs</h3>
+<p>YARN (<em>Yet Another Resource Negotiator</em>) répartit les ressources du cluster :</p>
+<ul>
+<li>le <strong>ResourceManager</strong> accorde des <strong>conteneurs</strong> : un conteneur représente une part de mémoire et de cœurs sur une machine ;</li>
+<li>un <strong>NodeManager</strong>, sur chaque machine, lance ces conteneurs ;</li>
+<li>chaque application a son <strong>ApplicationMaster</strong>, lancé dans un premier conteneur. Ensuite, l'ApplicationMaster demande d'autres conteneurs au ResourceManager et suit ses tâches.</li>
+</ul>
+<p>Le ResourceManager ne lance donc rien lui-même. Ainsi, l'ApplicationMaster d'un job MapReduce demande un conteneur par tâche map, en préférant les machines qui possèdent le bloc à lire. YARN parle d'<strong>application</strong>, et non de job, car YARN sert n'importe quel moteur : un job MapReduce, une application Spark.</p>
+<p>Dans un cluster, chaque machine de travail fait tourner côte à côte un DataNode, pour HDFS, et un NodeManager, pour YARN. Aucun programme MapReduce n'est installé sur ces machines : les tâches d'un job existent seulement le temps du job, dans des conteneurs.</p>
+<h3 id="déplacer-le-calcul-vers-les-données">Déplacer le calcul vers les données</h3>
+<p>Deux façons de calculer sur 3 To répartis sur un cluster s'opposent :</p>
+<ul>
+<li><strong>rapatrier les données</strong> : 3 To traversent le réseau vers une machine de calcul, le réseau devient le goulot d'étranglement, et une seule machine calcule ;</li>
+<li><strong>envoyer le calcul</strong> : quelques kilo-octets de code partent vers chaque machine, chaque tâche lit le bloc stocké sur son propre disque, et seuls les résultats intermédiaires traversent le réseau.</li>
+</ul>
+<p>Ce principe porte le nom de <strong>localité des données</strong> (<em>data locality</em>) : le planificateur lance chaque tâche sur une machine qui possède déjà le bloc à lire. En effet, la séance 1 l'a montré : lire 100 disques en parallèle ne sert qu'à condition que chaque machine lise ses propres données. Cependant, dans le cloud, le stockage objet fait disparaître la localité, car le réseau des centres de données est devenu assez rapide pour compenser cette perte (module 3).</p>
+<h2 id="mapreduce-du-problème-à-lalgorithme">MapReduce : du problème à l'algorithme</h2>
+<p>Cette partie suit quatre temps : le problème, puis map et reduce en Python sur une machine, puis l'emprunt de ces deux idées pour plusieurs machines, et enfin l'algorithme officiel. Ainsi, chaque mot du vocabulaire arrive au moment où le raisonnement en a besoin.</p>
+<h3 id="le-problème">Le problème</h3>
+<p>CityBike enregistre 30 millions de trajets par an. Dans HDFS, ces trajets sont découpés en blocs et répartis sur trois DataNodes : chaque machine possède seulement une partie des lignes. CityBike veut le nombre de trajets par station de départ.</p>
+<p><strong>Question.</strong> Sur votre portable, comment écririez-vous ce calcul ? Et si les lignes sont réparties sur trois machines, que faut-il changer ?</p>
+<details><summary>Réponse</summary>
+<p>Sur un portable, une boucle et un dictionnaire suffisent : pour chaque trajet, on ajoute 1 au compteur de sa station. Cependant, avec trois machines, chaque machine ne voit qu'une partie des trajets, et aucune machine ne possède le dictionnaire complet. La suite de la partie cherche comment construire ce dictionnaire sans rapatrier toutes les lignes sur une machine.</p>
+</details>
+<h3 id="map-et-reduce-en-python-sur-une-machine">map et reduce, en Python, sur une machine</h3>
+<p>Deux fonctions de la programmation fonctionnelle, présentes dans Python, donnent la clé. En effet, Google cite les fonctions map et reduce du langage Lisp comme source d'inspiration de MapReduce. Simplifions d'abord la question : combien de trajets au total, sans tenir compte des stations ?</p>
+<pre class="python"><code>from functools import reduce
+
+trips = [(42, 420), (7, 1260), (42, 300), (13, 840)]
+# (station, duration)
+ones = list(map(lambda t: 1, trips))
+# [1, 1, 1, 1]
+total = reduce(lambda a, b: a + b, ones)
+# 4</code></pre>
+<ul>
+<li><strong>map</strong> applique une fonction à chaque élément, sans regarder les autres éléments : ici, chaque trajet devient 1.</li>
+<li><strong>reduce</strong> combine les valeurs deux par deux : ((1 + 1) + 1) + 1.</li>
+</ul>
+<p>Sur une machine, <code>len(trips)</code> donne le même résultat plus simplement. Cependant, <code>len</code> a besoin de toute la liste au même endroit, alors que map et reduce peuvent se découper.</p>
+<p><strong>Question.</strong> Les trajets sont répartis sur deux machines. Lequel de ces deux calculs peut-on découper entre les deux machines sans rien changer ?</p>
+<details><summary>Réponse</summary>
+<p>Les deux calculs se découpent. map se découpe sans condition, car chaque élément est traité seul. reduce se découpe aussi, à une condition sur l'opération, que la section suivante fait apparaître.</p>
+</details>
+<h3 id="emprunter-lidée-le-total-sur-deux-machines">Emprunter l'idée : le total sur deux machines</h3>
+<pre class="python"><code>from functools import reduce
+from operator import add
+
+trips = [(42, 420), (7, 1260), (42, 300), (13, 840)]
+blocks = [trips[:2], trips[2:]]       # two machines
+
+partials = [reduce(add, map(lambda t: 1, b)) for b in blocks]
+# [2, 2]
+total = reduce(add, partials)         # 4</code></pre>
+<p>Chaque machine applique map et reduce à ses propres trajets, puis un dernier reduce additionne les résultats partiels : (1 + 1) + (1 + 1) donne 4, comme sur une machine. Le regroupement a changé, et non le résultat : l'addition est <strong>associative</strong>. De plus, le shuffle, plus loin, change aussi l'ordre des valeurs ; par conséquent, l'opération doit aussi être <strong>commutative</strong>, comme l'addition ou le maximum.</p>
+<p>Ce reduce fait sur chaque machine, avant tout envoi, porte le nom de <strong>combiner</strong> : additionner sur place économise le réseau. Attention au mot : le combiner ne réunit rien entre machines. Le combiner agrège sur place les paires d'une seule tâche, avant le réseau ; la réunion entre machines revient au shuffle.</p>
+<h3 id="par-station-lidée-doit-changer">Par station, l'idée doit changer</h3>
+<p>Un reduce global donne un seul nombre, alors que CityBike en veut 400. Ainsi, l'idée empruntée change sur deux points :</p>
+<ul>
+<li><strong>map</strong> émet maintenant des paires (clé, valeur) : ici (station, 1), une par trajet ;</li>
+<li><strong>reduce</strong> s'applique une fois par clé, et non plus une fois pour tout.</li>
+</ul>
+<pre class="python"><code>from functools import reduce
+from operator import add
+
+trips = [(42, 420), (7, 1260), (42, 300), (13, 840)]  # (station, duration)
+pairs = map(lambda t: (t[0], 1), trips)    # map emits (key, value) pairs
+
+groups = {}                                # gather the pairs of each key
+for station, one in pairs:
+    groups.setdefault(station, []).append(one)
+# {42: [1, 1], 7: [1], 13: [1]}
+
+counts = {s: reduce(add, ones) for s, ones in groups.items()}
+# {42: 2, 7: 1, 13: 1}</code></pre>
+<p>Le résultat se vérifie avec la section précédente : 2 + 1 + 1 donne 4, le total de tous les trajets.</p>
+<p><strong>Question.</strong> Avec trois machines, sur quelle machine se trouve le dictionnaire <code>groups</code> ?</p>
+<details><summary>Réponse</summary>
+<p>Sur aucune machine. Les paires de la station 42 sont produites sur les trois machines : il faut d'abord réunir toutes les paires d'une même station sur une même machine, et seulement ensuite appliquer reduce.</p>
+</details>
+<h3 id="réunir-les-paires-de-chaque-station-le-shuffle">Réunir les paires de chaque station : le shuffle</h3>
+<p>Toutes les paires de la station 42 doivent se retrouver sur une même machine. Le calcul suit donc cinq étapes :</p>
+<ol>
+<li><strong>Split.</strong> Chaque tâche map lit une partie de <code>trips.csv</code>.</li>
+<li><strong>Map.</strong> Chaque tâche map émet une paire (station, 1) par trajet. Au même moment, la tâche map choisit le réducteur de chaque paire : ce choix porte le nom de <strong>partitioner</strong>, et vaut par défaut un hachage de la clé modulo le nombre de réducteurs. Le choix du réducteur ne se fait donc pas dans le réseau.</li>
+<li><strong>Shuffle.</strong> Chaque réducteur vient chercher sa part sur le disque de chaque tâche map, par le réseau, grâce au service de shuffle de chaque NodeManager. Ainsi, toutes les paires d'une même station arrivent au même réducteur, et chaque réducteur reçoit plusieurs stations.</li>
+<li><strong>Tri par clé.</strong> Chaque réducteur trie les paires reçues : les paires d'une même station se retrouvent côte à côte.</li>
+<li><strong>Reduce.</strong> reduce est appelé une fois par station, sur la suite de ses valeurs.</li>
+</ol>
+<figure><svg viewBox="0 0 720 340" role="img" aria-label="Trois tâches map étiquettent chaque paire avec son réducteur, R0 ou R1. Les deux réducteurs reçoivent chacun plusieurs stations, trient leurs paires, puis appellent reduce une fois par station." font-size="14" text-anchor="middle"><line x1="120" y1="110" x2="200" y2="200" stroke="#2563eb" stroke-width="2"/><line x1="120" y1="110" x2="520" y2="200" stroke="#ea580c" stroke-width="2"/><line x1="360" y1="110" x2="200" y2="200" stroke="#2563eb" stroke-width="2"/><line x1="360" y1="110" x2="520" y2="200" stroke="#ea580c" stroke-width="2"/><line x1="600" y1="110" x2="200" y2="200" stroke="#2563eb" stroke-width="2"/><line x1="600" y1="110" x2="520" y2="200" stroke="#ea580c" stroke-width="2"/><rect x="20" y="20" width="200" height="90" rx="8" fill="#f1f5f9" stroke="#64748b"/><text x="120.0" y="42" fill="#0f172a"><tspan font-weight="bold">Tâche map 1</tspan></text><text x="120.0" y="62" fill="#0f172a">(42, 1) → R0</text><text x="120.0" y="82" fill="#0f172a">(7, 1) → R1</text><rect x="260" y="20" width="200" height="90" rx="8" fill="#f1f5f9" stroke="#64748b"/><text x="360.0" y="42" fill="#0f172a"><tspan font-weight="bold">Tâche map 2</tspan></text><text x="360.0" y="62" fill="#0f172a">(13, 1) → R1</text><text x="360.0" y="82" fill="#0f172a">(42, 1) → R0</text><rect x="500" y="20" width="200" height="90" rx="8" fill="#f1f5f9" stroke="#64748b"/><text x="600.0" y="42" fill="#0f172a"><tspan font-weight="bold">Tâche map 3</tspan></text><text x="600.0" y="62" fill="#0f172a">(8, 1) → R0</text><text x="600.0" y="82" fill="#0f172a">(7, 1) → R1</text><rect x="70" y="200" width="260" height="120" rx="8" fill="#dbeafe" stroke="#64748b"/><text x="200.0" y="222" fill="#0f172a"><tspan font-weight="bold">Réducteur R0</tspan></text><text x="200.0" y="242" fill="#0f172a">Tri : (8,1) (42,1) (42,1)</text><text x="200.0" y="262" fill="#0f172a">reduce(8) → 1</text><text x="200.0" y="282" fill="#0f172a">reduce(42) → 2</text><rect x="390" y="200" width="260" height="120" rx="8" fill="#ffedd5" stroke="#64748b"/><text x="520.0" y="222" fill="#0f172a"><tspan font-weight="bold">Réducteur R1</tspan></text><text x="520.0" y="242" fill="#0f172a">Tri : (7,1) (7,1) (13,1)</text><text x="520.0" y="262" fill="#0f172a">reduce(7) → 2</text><text x="520.0" y="282" fill="#0f172a">reduce(13) → 1</text></svg></figure>
+<p><strong>Question.</strong> Combien de réducteurs faut-il pour 400 stations ?</p>
+<details><summary>Réponse</summary>
+<p>Le nombre de réducteurs ne dépend pas du nombre de clés : le job fixe ce nombre (<code>mapreduce.job.reduces</code>, 1 par défaut). Avec 2 réducteurs, chaque réducteur traite environ 200 stations, par exemple, pour simplifier, le réducteur 0 pour les stations paires et le réducteur 1 pour les stations impaires. Chaque réducteur écrit son propre fichier de résultat (<code>part-r-00000</code>, <code>part-r-00001</code>). Avec un seul réducteur, Hadoop ne calcule même aucun hachage : toutes les paires vont au réducteur 0.</p>
+</details>
+<p>Le mot anglais <strong>shuffle</strong> évoque un mélange au hasard ; ici, au contraire, une même clé va toujours au même réducteur. De plus, le dictionnaire <code>groups</code> de la section précédente était une image : MapReduce ne garde aucun dictionnaire de toutes les clés, MapReduce trie. Chaque tâche map trie déjà ses paires avant de les écrire sur son disque local, et le réducteur fusionne ensuite des listes déjà triées.</p>
+<p>Le shuffle représente souvent l'étape la plus coûteuse de MapReduce, car les paires traversent le réseau : sans combiner, chaque trajet devient une paire envoyée à un réducteur. Ainsi, le combiner prend tout son sens : pour un comptage, 30 millions de paires deviennent au plus 400 paires par tâche map avant l'envoi.</p>
+<h3 id="un-bloc-coupe-les-lignes-le-split">Un bloc coupe les lignes : le split</h3>
+<p>Chaque tâche map lit une partie de <code>trips.csv</code> : cette partie correspond-elle à un bloc HDFS ? La réponse semble évidente. Cependant, HDFS coupe un fichier tous les 128 Mo en comptant les octets, sans regarder le contenu. Une ligne de <code>trips.csv</code> se retrouve donc presque toujours à cheval sur deux blocs, eux-mêmes stockés sur deux DataNodes différents.</p>
+<p><strong>Question.</strong> Une ligne commence à la fin du bloc 1 et se termine au début du bloc 2. Quelle tâche map lit cette ligne ? La ligne est-elle perdue, lue deux fois, ou lue une fois ?</p>
+<details><summary>Réponse</summary>
+<p>La ligne est lue une fois, et une seule. MapReduce ne travaille pas par blocs, mais par <strong>splits</strong> : des morceaux de l'entrée faits de lignes entières. La tâche map du split 1 lit jusqu'à la fin de sa dernière ligne, même si cette fin se trouve dans le bloc 2. La tâche map du split 2 saute sa première ligne, incomplète, déjà lue par la tâche précédente. Ainsi, chaque trajet est lu exactement une fois.</p>
+</details>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 22%" />
+<col style="width: 39%" />
+<col style="width: 39%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Bloc</th>
+<th>Split</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Appartient à</td>
+<td>HDFS : le stockage</td>
+<td>MapReduce : le calcul</td>
+</tr>
+<tr class="even">
+<td>Découpé selon</td>
+<td>les octets, sans regarder le contenu</td>
+<td>des lignes entières</td>
+</tr>
+<tr class="odd">
+<td>Existe sur disque</td>
+<td>oui, répliqué</td>
+<td>non, calculé au lancement du job</td>
+</tr>
+<tr class="even">
+<td>Lu par</td>
+<td>n'importe quel programme</td>
+<td>une seule tâche map</td>
+</tr>
+</tbody>
+</table></div>
+<p>Par défaut, un split couvre un bloc : Hadoop calcule la taille d'un split comme max(minimum, min(maximum, taille du bloc)), et deux réglages du job changent ce minimum et ce maximum. Cependant, deux cas s'écartent de la règle, et comptent pour la suite du cours :</p>
+<ul>
+<li>un fichier compressé en gzip ne se découpe pas : il forme un seul split, et une seule tâche map lit tout le fichier, sans parallélisme ;</li>
+<li>chaque petit fichier forme son propre split : 5 000 petits fichiers donnent 5 000 tâches map, chacune avec son coût de démarrage.</li>
+</ul>
+<h3 id="lalgorithme-officiel-mapreduce">L'algorithme officiel : MapReduce</h3>
+<p>Jeffrey Dean et Sanjay Ghemawat ont décrit MapReduce en 2004, dans l'article « MapReduce: Simplified Data Processing on Large Clusters » (OSDI 2004) ; Hadoop reprend ce modèle. Chaque étape de l'algorithme répond à une étape du raisonnement précédent.</p>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 52%" />
+<col style="width: 48%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Étape de MapReduce</th>
+<th>Ce qui y répond dans notre raisonnement</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>L'entrée est découpée en splits, faits de lignes entières, en général un par bloc</td>
+<td>Chaque machine lit sa part, sans couper un trajet</td>
+</tr>
+<tr class="even">
+<td>Une tâche map par split, lancée près de son bloc</td>
+<td>map traite chaque élément seul : les splits se traitent en parallèle</td>
+</tr>
+<tr class="odd">
+<td>map émet des paires (clé, valeur)</td>
+<td>Compter par station demande une clé</td>
+</tr>
+<tr class="even">
+<td>Dans la tâche map, le partitioner choisit le réducteur de chaque paire : hachage de la clé modulo R</td>
+<td>Réunir chaque station sur une même machine</td>
+</tr>
+<tr class="odd">
+<td>La tâche map trie ses paires, les agrège avec un combiner (facultatif), puis les écrit sur son disque local</td>
+<td>Le total partiel de chaque machine</td>
+</tr>
+<tr class="even">
+<td>Shuffle : chaque réducteur copie sa part chez chaque tâche map, par le réseau</td>
+<td>Le dictionnaire <code>groups</code>, réparti entre les machines</td>
+</tr>
+<tr class="odd">
+<td>Chaque réducteur appelle reduce une fois par clé, puis écrit le résultat dans HDFS</td>
+<td>Un reduce par station</td>
+</tr>
+</tbody>
+</table></div>
+<p>Les noms map et reduce viennent de Python et de Lisp, mais leur sens change un peu. En effet, le map de MapReduce émet zéro, une ou plusieurs paires par ligne, et non toujours une : zéro pour une ligne d'en-tête ou un trajet aberrant. De même, le reduce de MapReduce ne replie pas toute la liste en une valeur, mais les valeurs d'une seule clé.</p>
+<p>L'article ajoute deux points. D'abord, un maître suit l'état de chaque tâche et relance une tâche en échec sur une autre machine. Ensuite, reduce reçoit les valeurs une par une, ce qui permet de traiter des listes plus grandes que la mémoire. Sous YARN, l'ApplicationMaster joue le rôle du maître. Par conséquent, map et reduce ne doivent dépendre d'aucune variable partagée entre machines, et doivent donner le même résultat à chaque exécution, car une tâche peut s'exécuter deux fois. Cependant, avant le premier map, YARN doit lancer l'ApplicationMaster et les processus des tâches : plusieurs dizaines de secondes passent avant le moindre calcul, même pour un petit fichier. Le TP 1 mesure ce coût de démarrage.</p>
+<p>Enfin, le regroupement ne supprime aucun doublon. Deux paires (42, 1) restent deux valeurs, et un trajet enregistré deux fois compte deux fois : supprimer les doublons demande un job dont la clé est le trajet lui-même. En revanche, quand une tâche s'exécute deux fois, après une panne ou comme copie de secours d'une tâche lente, un seul résultat compte : chaque tâche écrit dans un fichier temporaire, et un seul de ces fichiers devient le résultat final.</p>
+<h2 id="les-limites-de-mapreduce">Les limites de MapReduce</h2>
+<h3 id="chaque-étape-relit-et-réécrit-le-disque">Chaque étape relit et réécrit le disque</h3>
+<p>Le top 10 des stations demande deux jobs MapReduce : un premier job compte les trajets par station, un second job trie ce résultat et garde les dix premières stations. Entre les deux jobs, le résultat du premier job passe par HDFS. Ainsi, chaque étape ajoute une écriture répliquée sur disque, une relecture complète et le démarrage d'un nouveau job.</p>
+<p>Avec Spark, le même calcul forme un seul programme et un seul plan d'étapes : les résultats intermédiaires restent en mémoire ou sur le disque local, et jamais sur HDFS entre deux étapes. Le TP 1 chronomètre les deux jobs MapReduce, puis le même calcul en Spark.</p>
+<h3 id="les-algorithmes-itératifs-le-pire-cas">Les algorithmes itératifs : le pire cas</h3>
+<p>Certains algorithmes répètent le même calcul des dizaines de fois sur toutes les données, jusqu'à ce que le résultat ne bouge plus :</p>
+<ul>
+<li><strong>PageRank</strong> classe les pages web : une page est importante si des pages importantes pointent vers elle. Chaque page partage son score entre les pages vers lesquelles elle pointe, et le calcul se répète jusqu'à ce que les scores se stabilisent. Le module 8 applique PageRank au graphe des stations CityBike ;</li>
+<li><strong>k-means</strong> regroupe des points autour de centres, puis déplace les centres, puis regroupe à nouveau ;</li>
+<li>la <strong>régression</strong>, entraînée par descente de gradient, corrige ses coefficients à chaque passage sur les données.</li>
+</ul>
+<p>Avec MapReduce, chaque itération représente un job complet : une lecture et une écriture complètes sur HDFS par itération, alors que la plus grande partie des données, comme les liens de PageRank, ne change pas. En revanche, Spark charge les données une fois et les garde en mémoire entre les itérations. Cette limite représente la raison d'être de Spark, créé à Berkeley en 2009 pour l'apprentissage automatique sur de gros volumes. De plus, Mahout, la bibliothèque d'apprentissage de l'écosystème Hadoop, souffrait précisément de cette limite.</p>
+<h3 id="les-limites-en-résumé">Les limites, en résumé</h3>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 34%" />
+<col style="width: 36%" />
+<col style="width: 30%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Limite</th>
+<th>Conséquence</th>
+<th>Réponse dans le cours</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Chaque job écrit son résultat sur HDFS</td>
+<td>Un traitement à plusieurs étapes devient une chaîne de jobs</td>
+<td>Spark (modules 5 à 8)</td>
+</tr>
+<tr class="even">
+<td>Algorithmes itératifs</td>
+<td>Des dizaines de lectures et d'écritures complètes</td>
+<td>Spark, MLlib, GraphFrames (module 8)</td>
+</tr>
+<tr class="odd">
+<td>Démarrage d'une JVM par tâche</td>
+<td>Des dizaines de secondes avant le premier résultat</td>
+<td>Spark (modules 5 à 8)</td>
+</tr>
+<tr class="even">
+<td>Traitement par lots uniquement</td>
+<td>Pas de temps réel</td>
+<td>Structured Streaming et Flink (modules 7 et 9)</td>
+</tr>
+<tr class="odd">
+<td>API de bas niveau</td>
+<td>Une jointure ou un tri demande beaucoup de code</td>
+<td>Spark (modules 5 à 8)</td>
+</tr>
+<tr class="even">
+<td>Métadonnées du NameNode en mémoire</td>
+<td>Des millions de petits fichiers saturent le NameNode</td>
+<td>Stockage objet et formats de table (module 3)</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="les-petits-fichiers-la-mémoire-du-namenode">Les petits fichiers : la mémoire du NameNode</h3>
+<p>Chaque fichier, chaque dossier et chaque bloc occupe environ 150 octets dans la mémoire du NameNode : cet ordre de grandeur représente une règle empirique classique. Ainsi, un fichier de 128 Mo et un fichier de 1 Ko ont le même coût pour le NameNode. Or le NameNode tourne sur une seule machine : la mémoire de cette machine borne le nombre de fichiers du cluster.</p>
+<p>Un CityBike mal conçu écrirait un fichier par message d'état de station : 400 stations × 2 880 messages par jour × 365 jours, soit environ 420 millions de fichiers par an. Ces fichiers et autant de blocs forment 840 millions d'objets, soit environ 126 Go de mémoire pour le seul NameNode. Le remède consiste à regrouper les messages en gros fichiers, par heure et en Parquet, ou à faire passer les messages par Kafka, puis à les écrire par lots. L'exercice 2.3 reprend ce calcul.</p>
+<h2 id="le-passage-à-spark">Le passage à Spark</h2>
+<p>Spark garde le modèle map, shuffle et reduce, mais enlève le disque entre les étapes :</p>
+<ul>
+<li><strong>un plan d'étapes</strong> : Spark construit le plan complet du calcul (un DAG) avant d'exécuter, puis optimise ce plan d'un bloc ;</li>
+<li><strong>la mémoire</strong> : les résultats intermédiaires restent en mémoire ou sur le disque local, et non sur HDFS ;</li>
+<li><strong>une API de haut niveau</strong> : jointures, tris et agrégations s'écrivent en une ligne, en Python, SQL, Scala ou Java.</li>
+</ul>
+<pre class="python"><code>top10 = (
+    trips
+    .groupBy(&quot;start_station_id&quot;)
+    .count()
+    .orderBy(&quot;count&quot;, ascending=False)
+    .limit(10)
+)</code></pre>
+<p>Le top 10 des stations demande deux jobs MapReduce et une quarantaine de lignes, contre une seule expression Spark. Cependant, le modèle reste le même : un <code>groupBy</code> provoque toujours un shuffle. Spark revient au module 5.</p>
+<h2 id="cas-réel-yahoo-et-hadoop">Cas réel : Yahoo! et Hadoop</h2>
+<p>Yahoo! devait indexer le web et analyser des journaux de plusieurs pétaoctets. Yahoo! a fait de Hadoop sa plateforme, sur des milliers de machines ordinaires, et a versé l'essentiel de son travail à la fondation Apache : Hadoop est ainsi devenu un standard.</p>
+<p>En 2008, le <em>Webmap</em> de Yahoo!, le graphe du web utilisé par chaque recherche, tournait sur plus de 10 000 cœurs. D'après une présentation de Yahoo! en 2009, le calcul du Webmap enchaînait environ 100 jobs MapReduce, et son plus gros shuffle déplaçait 450 To. Ces chiffres rejoignent deux limites de la partie 03 : la chaîne de jobs, et le coût du shuffle.</p>
+<p>Le choix de machines ordinaires a une conséquence directe. Supposons des serveurs très fiables, qui tombent chacun en panne une fois tous les 30 ans : un cluster de 10 000 de ces serveurs perd quand même une machine par jour environ. Ainsi, à cette échelle, la panne ne représente pas un accident, mais une statistique. Par conséquent, le logiciel doit gérer la panne : la réplication des blocs, la détection des DataNodes silencieux et la relance automatique des tâches répondent à ce besoin.</p>
+<p>La leçon : traiter des pétaoctets sur du matériel ordinaire devient possible, à condition d'accepter les pannes comme normales et de les gérer par logiciel. De plus, Spark, Kafka et Flink reprennent tous ce principe.</p>
+<h2 id="idées-reçues">Idées reçues</h2>
+<dl>
+<dt><strong>« La réplication remplace la sauvegarde. »</strong></dt>
+<dd>
+<p>Une suppression ou une corruption logique est répliquée elle aussi. Par conséquent, une plateforme a besoin de sauvegardes ou d'instantanés.</p>
+</dd>
+<dt><strong>« MapReduce est obsolète, inutile de l'apprendre. »</strong></dt>
+<dd>
+<p>Map, shuffle et reduce restent au cœur de Spark et de tous les moteurs distribués. Ainsi, lire un plan d'exécution Spark suppose de comprendre map, shuffle et reduce.</p>
+</dd>
+<dt><strong>« Plus de réducteurs, c'est toujours plus rapide. »</strong></dt>
+<dd>
+<p>Trop de réducteurs produisent beaucoup de petits fichiers et un surcoût de planification.</p>
+</dd>
+</dl>
+<h2 id="à-retenir">À retenir</h2>
+<ol>
+<li>HDFS découpe les fichiers en blocs répliqués : le NameNode connaît l'emplacement des blocs, et les DataNodes stockent les blocs.</li>
+<li>YARN alloue la mémoire et les cœurs ; chaque tâche est lancée près du bloc à lire.</li>
+<li>MapReduce enchaîne map, shuffle par clé et reduce. Le shuffle représente souvent l'étape la plus coûteuse, car les paires traversent le réseau.</li>
+<li>Le disque entre chaque étape rend MapReduce lent. Cependant, Spark garde le même modèle et travaille en mémoire.</li>
+</ol>
+<h2 id="exercices">Exercices</h2>
+<p>Chaque exercice est suivi de son corrigé : cherchez la réponse avant d'ouvrir le corrigé.</p>
+<h3 id="exercice-2.1-blocs-et-copies">Exercice 2.1 : blocs et copies</h3>
+<p>Un fichier de 1 Go est écrit dans HDFS avec des blocs de 128 Mo et une réplication de 3.</p>
+<ol>
+<li>Combien de blocs ? Combien de copies ? Quel espace disque total ?</li>
+<li>Bonus : et un fichier de 1 Mo ? Combien de blocs, et combien d'entrées dans la mémoire du NameNode ?</li>
+</ol>
+<details><summary>Corrigé</summary>
+<ul>
+<li><strong>Blocs.</strong> 1 Go représente 1 024 Mo, soit 8 blocs de 128 Mo. La division tombe juste : le dernier bloc est plein.</li>
+<li><strong>Copies.</strong> 8 blocs × 3 répliques, soit 24 copies.</li>
+<li><strong>Disque.</strong> 24 copies × 128 Mo, soit 3 Go au total.</li>
+<li><strong>Bonus.</strong> Un fichier de 1 Mo occupe 1 bloc de 1 Mo sur le disque, et non 128 Mo. Cependant, ce fichier occupe deux objets dans la mémoire du NameNode, le fichier et le bloc, autant qu'un gros fichier.</li>
+</ul>
+<p>Ainsi, le coût d'un fichier pour le NameNode ne dépend pas de sa taille : la partie sur les petits fichiers y revient.</p>
+</details>
+<h3 id="exercice-2.2-concevoir-un-job">Exercice 2.2 : concevoir un job</h3>
+<ol>
+<li>Écrivez en pseudo-code le map et le reduce qui calculent la durée moyenne des trajets par type d'abonnement (<code>user_type</code> : <code>subscriber</code> ou <code>occasional</code>), puis déroulez-les sur l'échantillon ci-dessous.</li>
+<li>Peut-on utiliser le reducer tel quel comme combiner ? Vérifiez sur l'échantillon, avec un combiner par split.</li>
+<li>Sinon, que doit émettre le combiner ?</li>
+</ol>
+<p>L'échantillon compte six trajets de <code>trips.csv</code>, réduits aux colonnes utiles et découpés en deux splits :</p>
+<div class="tw"><table>
+<caption>Split 1 : tâche map 1</caption>
+<colgroup>
+<col style="width: 30%" />
+<col style="width: 40%" />
+<col style="width: 30%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>trip_id</th>
+<th>user_type</th>
+<th>duration_s</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>101</td>
+<td>subscriber</td>
+<td>600</td>
+</tr>
+<tr class="even">
+<td>102</td>
+<td>subscriber</td>
+<td>900</td>
+</tr>
+<tr class="odd">
+<td>103</td>
+<td>occasional</td>
+<td>1200</td>
+</tr>
+</tbody>
+</table></div>
+<div class="tw"><table>
+<caption>Split 2 : tâche map 2</caption>
+<colgroup>
+<col style="width: 30%" />
+<col style="width: 40%" />
+<col style="width: 30%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>trip_id</th>
+<th>user_type</th>
+<th>duration_s</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>104</td>
+<td>subscriber</td>
+<td>300</td>
+</tr>
+<tr class="even">
+<td>105</td>
+<td>occasional</td>
+<td>1800</td>
+</tr>
+<tr class="odd">
+<td>106</td>
+<td>occasional</td>
+<td>2400</td>
+</tr>
+</tbody>
+</table></div>
+<details><summary>Corrigé</summary>
+<pre class="python"><code>def map_trip(trip):            # one pair per trip
+    yield trip.user_type, (trip.duration_s, 1)
+
+def combine(key, pairs):       # add up, never divide
+    total, count = 0, 0
+    for d, n in pairs:
+        total, count = total + d, count + n
+    yield key, (total, count)
+
+def reduce_type(key, pairs):   # add up, divide once
+    total, count = 0, 0
+    for d, n in pairs:
+        total, count = total + d, count + n
+    yield key, total / count</code></pre>
+<p>Sur l'échantillon :</p>
+<div class="tw"><table style="width:100%;">
+<colgroup>
+<col style="width: 30%" />
+<col style="width: 35%" />
+<col style="width: 35%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Étape</th>
+<th>subscriber</th>
+<th>occasional</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>map, split 1</td>
+<td>(600, 1) (900, 1)</td>
+<td>(1200, 1)</td>
+</tr>
+<tr class="even">
+<td>map, split 2</td>
+<td>(300, 1)</td>
+<td>(1800, 1) (2400, 1)</td>
+</tr>
+<tr class="odd">
+<td>combiner, split 1</td>
+<td>(1500, 2)</td>
+<td>(1200, 1)</td>
+</tr>
+<tr class="even">
+<td>combiner, split 2</td>
+<td>(300, 1)</td>
+<td>(4200, 2)</td>
+</tr>
+<tr class="odd">
+<td>reduce</td>
+<td>1800 / 3 = 600 s</td>
+<td>5400 / 3 = 1800 s</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Le reducer ne peut pas servir tel quel de combiner.</strong> En effet, avec le reducer comme combiner, chaque split envoie sa moyenne, et le reduce calcule la moyenne des moyennes : (750 + 300) / 2 = 525 s au lieu de 600 s, et (1200 + 2100) / 2 = 1650 s au lieu de 1800 s. La moyenne des moyennes échoue car les deux splits ne contiennent pas le même nombre de trajets de chaque type : les deux moyennes ne pèsent pas le même poids.</p>
+<p><strong>Le combiner émet donc des paires (somme, nombre), sans diviser</strong>, et le reduce divise une seule fois, à la fin. Le nombre garde le poids de chaque somme partielle. De plus, map émet déjà <code>(durée, 1)</code> : la sortie de map, la sortie du combiner et l'entrée du reduce ont alors la même forme. Hadoop peut ainsi appliquer le combiner zéro, une ou plusieurs fois sans changer le résultat.</p>
+<p>Le combine et le reduce parcourent les valeurs en une seule boucle, car Hadoop transmet les valeurs une par une, et la liste des valeurs d'une clé peut dépasser la mémoire. Enfin, sur les vraies données du TP, le map doit aussi sauter la ligne d'en-tête de chaque fichier et écarter les trajets aberrants, de durée négative ou de plusieurs jours : ces trajets représentent environ 0,07 % des lignes, mais augmentent la moyenne d'environ 10 %.</p>
+</details>
+<h3 id="exercice-2.3-petits-fichiers">Exercice 2.3 : petits fichiers</h3>
+<p>Les stations envoient leur état toutes les 30 secondes, et chaque message est écrit dans son propre fichier HDFS.</p>
+<ol>
+<li>Combien de fichiers au bout d'un an pour 400 stations ?</li>
+<li>Proposez une organisation des fichiers qui évite le problème.</li>
+</ol>
+<details><summary>Corrigé</summary>
+<ul>
+<li><strong>Le calcul.</strong> 400 stations × 2 messages par minute × 60 × 24 × 365, soit environ 420 millions de fichiers par an.</li>
+<li><strong>La conséquence.</strong> À environ 150 octets par objet, ces fichiers et autant de blocs demandent plus de 100 Go de mémoire au seul NameNode : le NameNode sature.</li>
+<li><strong>Première solution.</strong> Regrouper les messages de toutes les stations par heure dans des fichiers Parquet : 24 × 365, soit environ 9 000 fichiers par an.</li>
+<li><strong>Seconde solution.</strong> Faire transiter les messages par Kafka, puis les écrire par lots en gros fichiers (modules 3 et 4).</li>
+</ul>
+<p>Attention à une solution intermédiaire : un fichier par station et par heure donne 400 × 24 × 365, soit 3,5 millions de fichiers par an, encore beaucoup de petits fichiers. Ainsi, le nombre de fichiers compte autant que le volume des données.</p>
+</details>
+<h2 id="quiz">Quiz</h2>
+<ol>
+<li>Le composant qui connaît l'emplacement de chaque bloc : (a) DataNode ; (b) NameNode ;
+<ol start="3" type="a">
+<li>ResourceManager ; (d) ApplicationMaster.</li>
+</ol></li>
+<li>Pour compter les trajets par station, sans combiner, l'étape qui fait passer le plus de données par le réseau : (a) map ; (b) reduce ; (c) l'écriture du résultat ; (d) shuffle.</li>
+<li>Le combiner sert à : (a) réduire les données avant le shuffle ; (b) trier les clés ;
+<ol start="3" type="a">
+<li>répliquer les blocs ; (d) lancer les conteneurs.</li>
+</ol></li>
+<li>Pourquoi MapReduce est-il lent pour PageRank ? (a) pas de tri ; (b) pas de réplication ;
+<ol start="3" type="a">
+<li>chaque itération relit et réécrit sur disque ; (d) Python est lent.</li>
+</ol></li>
+<li>Le rôle de YARN : (a) répartir mémoire et cœurs entre applications ; (b) stocker les fichiers ; (c) exécuter du SQL ; (d) compresser les blocs.</li>
+</ol>
+<details><summary>Corrigé</summary>
+<ol>
+<li><strong>(b)</strong> Le NameNode connaît l'emplacement de chaque bloc ; les DataNodes stockent seulement les blocs.</li>
+<li><strong>(d)</strong> Sans combiner, les 30 millions de paires (station, 1) traversent le réseau pendant le shuffle ; map lit son bloc en local, et le résultat compte seulement 400 lignes. Attention, la réponse dépend du job, d'où les conditions de la question : avec un combiner, le shuffle ne transporte plus que quelques milliers de paires, et pour un tri, l'écriture du résultat, aussi gros que l'entrée et répliqué, peut coûter davantage que le shuffle.</li>
+<li><strong>(a)</strong> Le combiner réduit les données avant le shuffle : moins de paires traversent alors le réseau.</li>
+<li><strong>(c)</strong> Chaque itération de PageRank représente un job complet, qui relit et réécrit toutes les données sur HDFS.</li>
+<li><strong>(a)</strong> YARN répartit la mémoire et les cœurs entre applications ; HDFS stocke, MapReduce calcule.</li>
+</ol>
+<p>Une erreur ? Les questions 1 et 5 renvoient à la partie Hadoop en bref, les questions 2 et 3 à la partie MapReduce, et la question 4 aux limites de MapReduce.</p>
+</details>
+</main>
+</body>
+</html>
