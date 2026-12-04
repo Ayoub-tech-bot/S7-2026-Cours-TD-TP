@@ -6,23 +6,16 @@ Rendue/
 rendu/
 Rendu/
 
-# ==============================================================================
-# Personal lab code, mini-projects & local tools outside rendue/
-# ==============================================================================
+
 Cloud Computing/CloudTp/
 FrameWork Avancee/Mini-Projet-Gestion-Agile/
 
-# JEE local server & JDBC driver
+
 JEE/apache-tomcat-*/
 JEE/mysql-connector-*/
 
-# JEE project folder (contains both project specs and your deliverables).
-# Currently ignored completely so nothing personal leaks.
-# If you want to share the PDF specs, remove "JEE/Projet-Jee/" and uncomment the 3 lines below:
+
 JEE/Projet-Jee/
-# JEE/Projet-Jee/RapportProjetJEE.pdf
-# JEE/Projet-Jee/code.zip
-# JEE/Projet-Jee/Concption/
 
 # ==============================================================================
 # Temporary Office lock files (Word / PowerPoint)
