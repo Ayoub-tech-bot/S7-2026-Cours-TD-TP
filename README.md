@@ -3,8 +3,6 @@
 ## 🎯 Purpose
 This repository centralizes the **lessons (`cours`)**, **tutorials (`Td`)**, and **labs (`Tp`)** for **Semester 7 (2026)** so colleagues and classmates can easily view, download, and keep an organized local copy of all course materials in one place.
 
-> **Note:** Personal solutions and submissions (`rendue/`) are intentionally excluded via `.gitignore`. Only shared course resources are tracked here.
-
 ---
 
 ## 📂 Modules Included
