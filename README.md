@@ -21,6 +21,7 @@ This repository centralizes the **lessons (`cours`)**, **tutorials (`Td`)**, and
 | [Qualite Logiciel](./Qualite%20Logiciel) | `cours`, `Td`, `Tp` |
 | [Test Logiciel](./Test%20Logiciel) | `cours`, `tp` |
 | [Vertualisation](./Vertualisation) | `cours`, `Td`, `Tp` |
+| [Francais](./Francais) | `cours` |
 
 ---
 
