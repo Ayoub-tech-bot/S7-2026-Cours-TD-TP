@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unité 3 : le lakehouse, Parquet, Iceberg et Trino</title><style>
+:root{--a:#0f766e;--bg:#f5f6f8;--card:#fff;--fg:#1c2330;--mut:#5b6472;--line:#e2e5ea;--code:#111827}
+@media(prefers-color-scheme:dark){:root{--a:#2dd4bf;--bg:#0f1218;--card:#181c25;--fg:#e6e9ef;--mut:#9aa3b2;--line:#2b313d;--code:#090c11}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.7 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:linear-gradient(135deg,#0f766e,#111827);color:#fff;padding:56px 24px}
+header h1{max-width:900px;margin:0 auto;font-size:clamp(1.7rem,4vw,2.7rem);line-height:1.2}
+.wrap{display:grid;grid-template-columns:250px minmax(0,900px);gap:32px;justify-content:center;padding:28px 16px}
+nav{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;font-size:.88rem}
+nav a{display:block;color:var(--mut);text-decoration:none;padding:6px 12px;border-left:3px solid var(--line)}
+nav a:hover,nav a.on{color:var(--a);border-color:var(--a)}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}nav{position:static;max-height:none}}
+.intro,main>section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px clamp(16px,4vw,36px) 20px;margin-bottom:24px;box-shadow:0 2px 12px #0000000a}
+.intro:empty{display:none}
+h2{color:var(--a);font-size:1.5rem;border-bottom:2px solid var(--line);padding-bottom:8px}
+h3{font-size:1.2rem;margin-top:2em;padding-left:12px;border-left:5px solid var(--a);line-height:1.35}
+h4{font-size:1.05rem;color:var(--a)}
+a{color:var(--a)}
+tt,code,.docutils.literal{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:color-mix(in srgb,var(--a) 11%,transparent);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+pre{background:var(--code);color:#e5e7eb;border-radius:12px;padding:18px;overflow-x:auto;font:.85rem/1.55 ui-monospace,Consolas,monospace}
+pre code,pre span{background:none;padding:0}
+pre .k,pre .kn,pre .ow{color:#c4b5fd}pre .s,pre .s1,pre .s2,pre .sd{color:#86efac}pre .c,pre .c1{color:#8b95a7}pre .mi,pre .mf{color:#fdba74}pre .nf,pre .nb{color:#93c5fd}
+.tw{overflow-x:auto;margin:20px 0;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{padding:10px 14px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+thead th{background:var(--a);color:var(--card)}
+th.stub,tbody th{background:color-mix(in srgb,var(--a) 10%,transparent)}
+tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--fg) 3%,transparent)}
+tr:last-child>*{border-bottom:0}
+th p,td p,li p{margin:0}
+caption{font-weight:600;padding:8px;color:var(--a)}
+ul{padding-left:0;list-style:none}
+ul>li{background:color-mix(in srgb,var(--a) 6%,transparent);border-left:4px solid var(--a);border-radius:8px;padding:10px 16px;margin:10px 0}
+ol{list-style:none;padding-left:0;counter-reset:n}
+ol>li{counter-increment:n;position:relative;padding:4px 0 10px 48px}
+ol>li::before{content:counter(n);position:absolute;left:0;top:3px;width:31px;height:31px;border-radius:50%;background:var(--a);color:var(--card);font-weight:700;display:grid;place-items:center;font-size:.9rem}
+ol>li:not(:last-child)::after{content:"";position:absolute;left:15px;top:37px;bottom:0;width:2px;background:var(--line)}
+ol.loweralpha>li::before{content:"(" counter(n,lower-alpha) ")"}
+.choice{display:block;margin:5px 0;padding:5px 12px;border:1px solid var(--line);border-radius:8px}
+details{border:1px solid var(--a);border-radius:12px;margin:16px 0;overflow:hidden}
+summary{cursor:pointer;font-weight:700;color:var(--a);padding:11px 16px;background:color-mix(in srgb,var(--a) 9%,transparent)}
+.dd-body{padding:4px 16px}
+.key{font-size:1.15rem;background:color-mix(in srgb,var(--a) 12%,transparent);border-radius:12px;padding:8px 20px}
+.fig{border:2px dashed var(--a);border-radius:12px;padding:20px;text-align:center;color:var(--mut);margin:20px 0}
+@media print{nav{display:none}.wrap{display:block}header{print-color-adjust:exact}}
+</style></head><body>
+<header><h1>Unité 3 : le lakehouse, Parquet, Iceberg et Trino</h1></header>
+<div class="wrap"><nav><a href="#objectifs">Objectifs</a><a href="#idee-principale">Idée principale</a><a href="#du-hdfs-au-stockage-objet">Du HDFS au stockage objet</a><a href="#parquet-stocker-en-colonnes">Parquet : stocker en colonnes</a><a href="#partitionner-et-dimensionner-les-fichiers">Partitionner et dimensionner les fichiers</a><a href="#apache-iceberg-des-tables-sur-des-fichiers">Apache Iceberg : des tables sur des fichiers</a><a href="#sql-distribue-avec-trino-sql-local-avec-duckdb">SQL distribué avec Trino, SQL local avec DuckDB</a><a href="#cas-reel-netflix-et-apache-iceberg">Cas réel : Netflix et Apache Iceberg</a><a href="#a-retenir">À retenir</a><a href="#quiz">Quiz</a></nav><main><div class="intro"><p>L'unité 2 a montré que Hadoop garde les données sur les disques de machines qui doivent rester
+allumées. Cette séance montre comment les plateformes actuelles rangent les données pour
+l'analyse : des fichiers Parquet ouverts, sur du stockage objet, organisés en tables par Apache
+Iceberg, et interrogés en SQL par Trino ou DuckDB. Chaque partie répond à un problème laissé
+ouvert par la partie précédente.</p></div><section id="objectifs">
+<h2>Objectifs</h2>
+<ol class="arabic simple">
+<li><p>expliquer pourquoi le stockage objet a remplacé HDFS dans les nouvelles plateformes ;</p></li>
+<li><p>choisir un format et un partitionnement adaptés aux requêtes ;</p></li>
+<li><p>décrire le fonctionnement d'une table Iceberg : métadonnées, instantanés, évolution du schéma ;</p></li>
+<li><p>interroger un lakehouse avec un moteur SQL distribué, et choisir entre Trino et DuckDB.</p></li>
+</ol>
+</section>
+<section id="idee-principale">
+<h2>Idée principale</h2><div class="key">
+<p>Un lakehouse stocke les données dans des fichiers Parquet ouverts, sur du stockage objet peu
+coûteux. Un format de table comme Iceberg y ajoute ce qui manquait au lac de données : un schéma,
+des transactions et un historique. Ainsi, n'importe quel moteur, Spark, Trino, Flink ou DuckDB,
+peut lire et écrire les mêmes tables.</p>
+</div></section>
+<section id="du-hdfs-au-stockage-objet">
+<h2>Du HDFS au stockage objet</h2>
+<section id="un-cluster-allume-pour-garder-les-donnees">
+<h3>Un cluster allumé pour garder les données</h3>
+<p><strong>Question.</strong> Le calcul de nuit de CityBike dure une heure. Combien d'heures les machines d'un
+cluster HDFS doivent-elles tourner ?</p>
+<details><summary>Réponse</summary><div class="dd-body">
+<p>24 heures. En effet, un DataNode stocke des blocs : éteindre un DataNode rend une partie des
+données indisponible. Dans HDFS, stocker et calculer partagent donc les mêmes machines, et la
+capacité de stockage impose le nombre de machines, même quand personne ne calcule.</p>
+</div></details>
+<p>Le stockage objet sépare les deux rôles. Le fournisseur garde les données, facturées au volume,
+et l'équipe n'allume des machines de calcul que pour calculer. Par conséquent, la facture suit le
+volume stocké d'un côté, et les heures de calcul de l'autre.</p>
+</section>
+<section id="un-compartiment-des-cles-des-objets">
+<h3>Un compartiment, des clés, des objets</h3>
+<p>Un stockage objet (Amazon S3, Azure Data Lake Storage, Google Cloud Storage, ou SeaweedFS au TP)
+range des objets dans des compartiments (<em>buckets</em>). Chaque objet est identifié par une clé :</p>
+<pre class="code text literal-block"><code>compartiment : citybike
+
+trips/date=2026-03-01/part-0001.parquet
+trips/date=2026-03-01/part-0002.parquet
+trips/date=2026-03-02/part-0001.parquet
+stations/stations.parquet</code></pre>
+<p>Le préfixe <span class="docutils literal"><span class="pre">trips/date=2026-03-01/</span></span> ressemble à un dossier. Cependant, le préfixe fait partie de
+la clé de chaque objet.</p>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 24.0%" />
+<col style="width: 38.0%" />
+<col style="width: 38.0%" />
+</colgroup>
+<thead>
+<tr><th class="head stub"></th>
+<th class="head"><p>HDFS</p></th>
+<th class="head"><p>Stockage objet</p></th>
+</tr>
+</thead>
+<tbody>
+<tr><th class="stub"><p>Dossiers</p></th>
+<td><p>réels, gérés par le NameNode</p></td>
+<td><p>des préfixes dans les clés</p></td>
+</tr>
+<tr><th class="stub"><p>Renommer un dossier</p></th>
+<td><p>une opération sur le NameNode</p></td>
+<td><p>copier puis supprimer chaque objet</p></td>
+</tr>
+<tr><th class="stub"><p>Modifier un fichier</p></th>
+<td><p>ajout en fin de fichier</p></td>
+<td><p>réécrire l'objet en entier</p></td>
+</tr>
+<tr><th class="stub"><p>Capacité</p></th>
+<td><p>le nombre de machines</p></td>
+<td><p>élastique, facturée au volume</p></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Question.</strong> Renommer <span class="docutils literal">trips/</span> en <span class="docutils literal">trajets/</span>, pour 10 000 objets, demande combien
+d'opérations ?</p>
+<details><summary>Réponse</summary><div class="dd-body">
+<p>20 000 opérations : une copie et une suppression par objet, car un compartiment S3 classique n'a pas de renommage.
+De plus, ces 20 000 opérations ne forment pas une opération atomique : un lecteur qui liste le compartiment
+au milieu du renommage voit une partie des objets sous l'ancien nom et une partie sous le nouveau. Cependant,
+certains services ajoutent un renommage de dossier atomique : Azure Data Lake Storage et Google Cloud Storage,
+avec un espace de noms hiérarchique. La partie sur Iceberg revient sur cette réponse.</p>
+</div></details>
+<p>Depuis décembre 2020, Amazon S3 garantit qu'une lecture ou un listing qui suit une écriture
+réussie voit cette écriture ; avant cette date, un listing pouvait montrer un état ancien.</p>
+</section>
+<section id="separer-le-stockage-du-calcul">
+<h3>Séparer le stockage du calcul</h3>
+<p>Le stockage objet change une seconde chose : plusieurs moteurs lisent la même copie des données,
+sans import ni export. Ainsi, Spark écrit une table la nuit, et Trino lit la même table le matin
+pour les analystes. De plus, chaque moteur s'allume pour calculer, puis s'éteint, et les données
+restent en place.</p>
+<p>Cependant, la localité de la séance 2 disparaît : chaque lecture traverse le réseau, devenu assez
+rapide pour compenser cette perte. Par conséquent, la question devient : comment lire moins de
+données à travers ce réseau ? Les deux parties suivantes y répondent.</p>
+</section>
+<section id="seaweedfs-vu-par-ses-interfaces">
+<h3>SeaweedFS, vu par ses interfaces</h3>
+<p>Au TP, SeaweedFS représente le stockage objet : un logiciel libre, compatible avec l'API S3, qui
+tourne sur le portable à la place d'Amazon S3. La commande <span class="docutils literal">weed server <span class="pre">-s3</span></span> démarre quatre
+services dans un seul conteneur, et trois de ces services ont une interface web.</p>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 20.0%" />
+<col style="width: 12.0%" />
+<col style="width: 43.0%" />
+<col style="width: 25.0%" />
+</colgroup>
+<thead>
+<tr><th class="head"><p>Service</p></th>
+<th class="head"><p>Port</p></th>
+<th class="head"><p>Rôle</p></th>
+<th class="head"><p>Interface sur le portable</p></th>
+</tr>
+</thead>
+<tbody>
+<tr><td><p>Passerelle S3</p></td>
+<td><p>8333</p></td>
+<td><p>reçoit les requêtes S3 de PyIceberg, Trino et DuckDB, puis les transmet au filer</p></td>
+<td><p>aucune : l'API des moteurs</p></td>
+</tr>
+<tr><td><p>Filer</p></td>
+<td><p>8888</p></td>
+<td><p>garde les noms : chaque clé, rangée en dossiers ; un compartiment devient le dossier
+<span class="docutils literal"><span class="pre">/buckets/&lt;nom&gt;</span></span></p></td>
+<td><p><a class="reference external" href="http://localhost:8889">http://localhost:8889</a></p></td>
+</tr>
+<tr><td><p>Master</p></td>
+<td><p>9333</p></td>
+<td><p>connaît les serveurs de volumes, et attribue un emplacement à chaque objet</p></td>
+<td><p><a class="reference external" href="http://localhost:9333">http://localhost:9333</a></p></td>
+</tr>
+<tr><td><p>Serveur de volumes</p></td>
+<td><p>8080</p></td>
+<td><p>garde les octets des objets, dans de gros fichiers : les volumes</p></td>
+<td><p><a class="reference external" href="http://localhost:8081/ui/index.html">http://localhost:8081/ui/index.html</a></p></td>
+</tr>
+</tbody>
+</table></div>
+<p>Sur le portable, le filer et le serveur de volumes changent de port, car JupyterLab occupe déjà le
+port 8888, et Trino le port 8080. Pour écrire un objet, la passerelle transmet l'objet au filer ;
+le filer demande un emplacement au master, puis écrit les octets sur le serveur de volumes. Ainsi,
+le filer et le master jouent ensemble le rôle du NameNode de la séance 2, et les serveurs de volumes
+celui des DataNodes.</p>
+<p>Pour lire un objet, le chemin passe par deux annuaires, puis par une lecture disque. En effet, le
+nom (compartiment, clé) ne suffit pas : les serveurs de volumes ne connaissent aucun nom, seulement
+des identifiants de morceaux, comme <span class="docutils literal">3,01637037d6</span> (le volume 3, puis la clé du morceau dans ce
+volume).</p>
+<ol class="arabic simple">
+<li><p>La passerelle S3 reçoit la requête <span class="docutils literal">GET</span>, vérifie l'accès, puis transmet la demande au filer.</p></li>
+<li><p>Le filer, annuaire des noms, traduit le couple (compartiment, clé) en identifiants de morceaux.</p></li>
+<li><p>Le master, annuaire des volumes, donne le serveur qui garde chaque volume.</p></li>
+<li><p>Le serveur de volumes lit chaque morceau en une seule lecture disque, car il garde en mémoire la
+position de chaque morceau.</p></li>
+</ol>
+<p>Ainsi, chaque service répond à une seule question : on ajoute des serveurs de volumes sans toucher
+aux noms, et le master ne connaît que quelques milliers de volumes, et non des milliards d'objets.
+De plus, une lecture coûte surtout la lecture disque. Le NameNode de HDFS, au contraire, répond aux
+deux questions à la fois, mais il doit alors garder en mémoire tous les fichiers et tous les blocs.</p>
+<p>Cependant, SeaweedFS range les octets à l'inverse de HDFS. HDFS découpe un gros fichier en blocs ;
+SeaweedFS, au contraire, ajoute beaucoup d'objets à la suite dans un gros fichier, le volume, qui
+peut atteindre 30 Go (1 Go au TP). Les plusieurs centaines d'objets écrits par le TP 2 tiennent donc
+dans quelques volumes, et non dans un fichier par objet. De plus, le serveur de volumes garde en
+mémoire la position de chaque objet, environ 20 octets par objet : lire un objet coûte alors une
+seule lecture disque. Cette idée vient de Haystack, le stockage des photos de Facebook, publié en
+2010.</p>
+<p>Enfin, l'interface du filer montre les dossiers <span class="docutils literal">data/</span> et <span class="docutils literal">metadata/</span> de la table <span class="docutils literal">trips</span>,
+sous <span class="docutils literal">/buckets/lake/warehouse/citybike/trips/</span>. Cette interface permet aussi de supprimer un
+fichier : ne le faites pas sur la table du TP, car Iceberg référence chaque fichier, et un fichier
+supprimé derrière son dos casse la table.</p>
+</section>
+</section>
+<section id="parquet-stocker-en-colonnes">
+<h2>Parquet : stocker en colonnes</h2>
+<section id="une-question-une-colonne-tout-le-fichier">
+<h3>Une question, une colonne, tout le fichier</h3>
+<p>Voici les premières lignes du fichier de trajets de janvier :</p>
+<pre class="code text literal-block"><code>trip_id,start_time,end_time,start_station_id,end_station_id,duration_s,price_eur,user_type,bike_type,user_id
+1,2026-01-01 00:00:09,2026-01-01 00:08:00,135,354,471,2.6,occasional,electric,ub9af33041a
+2,2026-01-01 00:00:14,2026-01-01 00:33:12,284,1,1978,7.6,occasional,electric,ua0047de142
+3,2026-01-01 00:00:16,2026-01-01 00:07:40,222,203,444,0.8,subscriber,electric,udc46881095</code></pre>
+<p>La requête <span class="docutils literal">SELECT avg(duration_s) FROM trips</span> utilise une colonne sur dix.</p>
+<p><strong>Question.</strong> Quelle part du fichier CSV le moteur doit-il lire, et que doit-il faire de chaque
+ligne ?</p>
+<details><summary>Réponse</summary><div class="dd-body">
+<p>Tout le fichier. En effet, un CSV range les lignes les unes après les autres : pour trouver la
+sixième valeur d'une ligne, le moteur lit la ligne entière et la découpe aux virgules. De plus,
+un CSV ne contient que du texte : le moteur convertit « 471 » en nombre à chaque lecture, et
+devine les types, avec des erreurs possibles sur les dates.</p>
+</div></details>
+</section>
+<section id="ranger-par-lignes-ou-par-colonnes">
+<h3>Ranger par lignes ou par colonnes</h3>
+<p>Un CSV range les valeurs ligne par ligne : les durées des trajets sont dispersées dans tout le
+fichier. Parquet range les valeurs colonne par colonne : les durées sont côte à côte. Ainsi, Parquet
+lit la colonne <span class="docutils literal">duration_s</span> sans toucher aux neuf autres colonnes. Lire seulement les colonnes
+utiles porte le nom de <em>column pruning</em>.</p>
+<p>Parquet a été créé en 2013 par Twitter et Cloudera, sur l'idée des formats en colonnes décrits
+par Google pour son système Dremel. Attention au mot : Parquet ne range pas tout le fichier en
+une seule colonne par colonne. Parquet range les colonnes par groupes de lignes (<em>row groups</em>).</p>
+</section>
+<section id="un-fichier-parquet-des-groupes-de-lignes-puis-des-colonnes">
+<h3>Un fichier Parquet : des groupes de lignes, puis des colonnes</h3>
+<p>Un fichier Parquet se découpe dans deux sens. D'abord, en lignes : des groupes de lignes
+consécutives, 122 880 lignes par groupe avec DuckDB. Ensuite, dans chaque groupe, en colonnes : les
+valeurs d'une colonne, dans un groupe, forment un morceau de colonne (<em>column chunk</em>), rangé d'un
+seul tenant, puis compressé.</p>
+<pre class="code text literal-block"><code>trips_2026-01.parquet
++----------+------------+------------+-----------+-----+
+| groupe 1 | start_time | duration_s | price_eur | ... |
+| groupe 2 | start_time | duration_s | price_eur | ... |
+| groupe 3 | start_time | duration_s | price_eur | ... |
+| ...                                                  |
++------------------------------------------------------+
+| pied : le schéma, puis, pour chaque morceau, sa      |
+| position, sa taille, son minimum et son maximum      |
++------------------------------------------------------+</code></pre>
+<p>Le pied du fichier se trouve à la fin, car le writer connaît les minimums et les maximums seulement
+après avoir écrit les lignes. Un lecteur lit donc d'abord la fin du fichier, puis le pied, puis
+seulement les morceaux utiles. Ainsi, sur le stockage objet, une colonne d'un groupe représente une
+seule plage d'octets, donc une seule requête <span class="docutils literal">GET</span> avec une plage (<em>Range</em>) : le moteur ne
+télécharge jamais le fichier entier.</p>
+</section>
+<section id="groupes-de-lignes-un-minimum-et-un-maximum-par-colonne">
+<h3>Groupes de lignes : un minimum et un maximum par colonne</h3>
+<p>Pour chaque groupe de lignes, Parquet garde le minimum et le maximum de chaque colonne, dans le
+pied du fichier. Le tableau suivant donne les quatre premiers groupes de 122 880 lignes, la taille
+par défaut de DuckDB, calculés sur les trajets de janvier du générateur du cours :</p>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 13.0%" />
+<col style="width: 29.0%" />
+<col style="width: 29.0%" />
+<col style="width: 29.0%" />
+</colgroup>
+<thead>
+<tr><th class="head"><p>Groupe</p></th>
+<th class="head"><p>start_time : minimum</p></th>
+<th class="head"><p>start_time : maximum</p></th>
+<th class="head"><p>duration_s : maximum</p></th>
+</tr>
+</thead>
+<tbody>
+<tr><td><p>1</p></td>
+<td><p>01/01 00:00</p></td>
+<td><p>02/01 16:48</p></td>
+<td><p>423 801</p></td>
+</tr>
+<tr><td><p>2</p></td>
+<td><p>02/01 16:48</p></td>
+<td><p>04/01 09:16</p></td>
+<td><p>430 403</p></td>
+</tr>
+<tr><td><p>3</p></td>
+<td><p>04/01 09:16</p></td>
+<td><p>05/01 17:17</p></td>
+<td><p>424 720</p></td>
+</tr>
+<tr><td><p>4</p></td>
+<td><p>05/01 17:17</p></td>
+<td><p>07/01 07:54</p></td>
+<td><p>429 924</p></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Question.</strong> Quels groupes le moteur peut-il sauter sans aucune lecture, pour la requête A
+<span class="docutils literal">WHERE start_time &gt;= <span class="pre">'2026-01-05'</span></span>, puis pour la requête B <span class="docutils literal">WHERE duration_s &gt; 3600</span> ?</p>
+<details><summary>Réponse</summary><div class="dd-body">
+<ul class="simple">
+<li><p><strong>Requête A</strong> : les groupes 1 et 2 se terminent avant le 5 janvier, donc le moteur saute ces
+deux groupes ; les groupes 3 et 4 sont lus.</p></li>
+<li><p><strong>Requête B</strong> : aucun groupe n'est sauté, car chaque groupe contient au moins un trajet de plus
+d'une heure, et même des trajets aberrants de plusieurs jours. Pourtant, seuls 0,3 % des
+trajets durent plus d'une heure.</p></li>
+</ul>
+<p>Ainsi, le saut fonctionne seulement quand les données sont triées, ou regroupées, selon la
+colonne filtrée. Les trajets sont écrits dans l'ordre chronologique : les dates se prêtent au
+saut, et les durées non.</p>
+</div></details>
+<p>Ce mécanisme porte le nom de <em>predicate pushdown</em>. En effet, le moteur lit d'abord les statistiques
+du pied du fichier, puis ouvre seulement les groupes utiles.</p>
+</section>
+<section id="compresser-et-typer">
+<h3>Compresser et typer</h3>
+<p>Ranger par colonnes met côte à côte des valeurs du même type et souvent proches. Par exemple, la
+colonne <span class="docutils literal">user_type</span> ne contient que <span class="docutils literal">subscriber</span> et <span class="docutils literal">occasional</span>. Le codage par dictionnaire
+remplace chaque texte par un petit entier (0 pour <span class="docutils literal">subscriber</span>, 1 pour <span class="docutils literal">occasional</span>), puis le
+codage par séries remplace trois 0 consécutifs par « 0 × 3 ». Ensuite, un algorithme de
+compression général, comme zstd ou snappy, compresse encore le résultat. Ainsi, le même jeu de
+données est souvent plusieurs fois plus petit en Parquet qu'en CSV ; le TP 2 mesure ce rapport
+sur un mois de trajets.</p>
+<p>De plus, Parquet porte les types : <span class="docutils literal">start_time</span> est stocké comme un horodatage, <span class="docutils literal">duration_s</span>
+comme un entier, <span class="docutils literal">price_eur</span> comme un nombre à virgule. Par conséquent, la lecture ne convertit
+aucun texte et ne devine aucun type.</p>
+</section>
+<section id="quand-parquet-perd">
+<h3>Quand Parquet perd</h3>
+<p>Parquet est fait pour analyser beaucoup de lignes sur peu de colonnes, dans des fichiers écrits
+une fois puis lus souvent. Cependant, Parquet convient mal à deux usages :</p>
+<ul class="simple">
+<li><p><strong>lire une ligne entière par sa clé</strong>, par exemple le trajet 1 542 337 avec toutes ses colonnes :
+le moteur doit décoder un morceau de chacune des dix colonnes, alors qu'une base de données comme
+PostgreSQL ou Cassandra trouve la ligne par un index, en une lecture ;</p></li>
+<li><p><strong>écrire une ligne à la fois</strong>, des milliers de fois par seconde : chaque écriture créerait un
+petit fichier.</p></li>
+</ul>
+<p>Ainsi, une plateforme garde une base de données pour servir l'application (module 4), et des
+fichiers Parquet pour analyser.</p>
+</section>
+</section>
+<section id="partitionner-et-dimensionner-les-fichiers">
+<h2>Partitionner et dimensionner les fichiers</h2>
+<section id="une-journee-dans-une-annee">
+<h3>Une journée dans une année</h3>
+<p>La requête « trajets du 1er mars » porte sur un jour de l'année. Sans partition, les statistiques
+de Parquet évitent de lire les données, mais le moteur doit quand même ouvrir chaque fichier de
+l'année pour lire son pied ; sur du stockage objet, chaque ouverture représente au moins une
+requête réseau.</p>
+<p>On range donc les fichiers selon une colonne souvent filtrée, en général la date :
+<span class="docutils literal"><span class="pre">date=2026-03-01/</span></span>. Une requête sur une journée lit alors seulement les clés qui commencent par
+ce préfixe, et les 364 autres jours ne sont même pas listés. Éliminer des dossiers entiers par
+leur nom porte le nom de <em>partition pruning</em>.</p>
+</section>
+<section id="trop-de-partitions-le-retour-des-petits-fichiers">
+<h3>Trop de partitions : le retour des petits fichiers</h3>
+<p>Partitionner sur une colonne à trop de valeurs recrée le problème des petits fichiers de la
+séance 2. Par exemple, les trajets de janvier comptent près de 400 000 identifiants d'utilisateurs
+distincts : partitionner par <span class="docutils literal">user_id</span> donnerait autant de dossiers, chacun avec un fichier de
+quelques kilo-octets. Or chaque fichier demande un listing, une ouverture et la lecture de son
+pied, quelle que soit sa taille.</p>
+<p>La cible courante pour un fichier Parquet va de 128 Mo à 1 Go : assez gros pour amortir
+l'ouverture, assez petit pour paralléliser. Ainsi, une bonne colonne de partitionnement est
+souvent filtrée et compte peu de valeurs.</p>
+<p>Le cas CityBike montre la limite de la règle. Un an de trajets ne pèse que quelques centaines de
+mégaoctets en Parquet, donc une partition par jour donne des fichiers de quelques mégaoctets, sous
+la cible. Le cours partitionne quand même par jour, car les requêtes filtrent par jour et la table
+grandira ; à ce volume, une partition par mois respecterait mieux la cible de taille.</p>
+</section>
+</section>
+<section id="apache-iceberg-des-tables-sur-des-fichiers">
+<h2>Apache Iceberg : des tables sur des fichiers</h2>
+<section id="un-dossier-de-fichiers-ne-represente-pas-une-table">
+<h3>Un dossier de fichiers ne représente pas une table</h3>
+<p>Un dossier de fichiers Parquet ne garantit rien de ce qu'on attend d'une table :</p>
+<ul class="simple">
+<li><p><strong>une écriture échoue</strong> : Spark doit écrire les 24 fichiers de mars, et s'arrête après le
+dixième ; les 10 fichiers restent dans le dossier ;</p></li>
+<li><p><strong>un lecteur arrive trop tôt</strong> : Trino lit le dossier pendant l'écriture, et ne voit qu'une
+partie des nouveaux fichiers, sans le savoir ;</p></li>
+<li><p><strong>une colonne change</strong> : renommer <span class="docutils literal">price</span> en <span class="docutils literal">price_eur</span> oblige à réécrire tous les fichiers
+de l'année.</p></li>
+</ul>
+<p><strong>Question.</strong> Après l'échec de Spark, que renvoie la requête « chiffre d'affaires de mars » ?</p>
+<details><summary>Réponse</summary><div class="dd-body">
+<p>Un chiffre faux, et aucune erreur. En effet, le moteur lit tous les fichiers présents dans le
+dossier : le moteur compte les 10 fichiers écrits, et aucune trace ne signale l'écriture
+interrompue. Sur HDFS, les outils écrivaient dans un dossier temporaire, puis le renommaient d'un
+coup. Cependant, sur du stockage objet, renommer un dossier représente des milliers d'opérations,
+et non une seule. Par conséquent, une table est censée disposer d'un autre mécanisme, pour qu'une
+écriture soit visible en entier ou pas du tout.</p>
+</div></details>
+</section>
+<section id="les-couches-d-une-table-iceberg">
+<h3>Les couches d'une table Iceberg</h3>
+<p>Iceberg ajoute une couche de métadonnées au-dessus des fichiers de données. Un moteur qui ouvre
+une table lit cette couche de haut en bas :</p>
+<ol class="arabic simple">
+<li><p><strong>le catalogue</strong> donne, pour chaque table, l'emplacement du fichier de métadonnées courant ; au
+TP, le catalogue est une base de données PostgreSQL ;</p></li>
+<li><p><strong>le fichier de métadonnées</strong> (<span class="docutils literal">metadata.json</span>) décrit le schéma, le partitionnement et la
+liste des instantanés (<em>snapshots</em>) ;</p></li>
+<li><p><strong>la liste de manifestes</strong> représente un instantané : la liste des manifestes qui le
+composent ;</p></li>
+<li><p><strong>les manifestes</strong> listent chaque fichier de données, avec sa partition et ses statistiques
+par colonne ;</p></li>
+<li><p><strong>les fichiers de données</strong> sont des fichiers Parquet ordinaires, dans le dossier <span class="docutils literal">data/</span>.</p></li>
+</ol>
+<p>Les couches 2 à 4 représentent des fichiers, dans le dossier <span class="docutils literal">metadata/</span> ; seul le catalogue
+représente un service. Ainsi, Iceberg suit les fichiers dans des métadonnées, et non dans
+l'arborescence : le moteur ne liste aucun dossier, et un fichier présent dans <span class="docutils literal">data/</span> mais absent
+des manifestes n'appartient pas à la table.</p>
+</section>
+<section id="une-table-de-bout-en-bout-citybike-trips">
+<h3>Une table de bout en bout : citybike.trips</h3>
+<p>Voici la table <span class="docutils literal">citybike.trips</span> du TP 2, à chaque niveau. La structure suit la spécification
+d'Iceberg ; les identifiants et les noms de fichiers sont abrégés, et les nombres viennent des
+données du générateur.</p>
+<pre class="code text literal-block"><code>Catalogue (PostgreSQL, table iceberg_tables)
+  citybike.trips : metadata_location = s3://lake/warehouse/citybike/trips/metadata/00013-….metadata.json
+
+metadata.json
+  &quot;current-snapshot-id&quot;: 5937…,
+  &quot;schemas&quot;: [{&quot;fields&quot;: [{&quot;id&quot;: 1, &quot;name&quot;: &quot;trip_id&quot;, &quot;type&quot;: &quot;long&quot;},
+                          {&quot;id&quot;: 2, &quot;name&quot;: &quot;start_time&quot;, &quot;type&quot;: &quot;timestamp&quot;}, …]}],
+  &quot;partition-specs&quot;: [{&quot;fields&quot;: [{&quot;source-id&quot;: 2, &quot;transform&quot;: &quot;day&quot;, &quot;name&quot;: &quot;start_day&quot;}]}],
+  &quot;snapshots&quot;: [ …, {&quot;snapshot-id&quot;: 5937…, &quot;manifest-list&quot;: &quot;…/metadata/snap-5937….avro&quot;} ]
+
+Liste de manifestes (snap-5937….avro)
+  12 manifestes, dont …-m0.avro : 31 fichiers ajoutés, start_day du 2026-03-01 au 2026-03-31
+
+Manifeste (…-m0.avro)
+  ADDED  data/start_day=2026-03-01/00000-….parquet  76 992 lignes  start_time 00:00:09 / 23:59:56
+
+Fichier de données
+  les 76 992 trajets du 1er mars, en Parquet, colonne par colonne</code></pre>
+<p>Ainsi, pour la requête du 1er mars, le moteur suit ce chemin de haut en bas. D'abord, le catalogue
+donne le fichier <span class="docutils literal">metadata.json</span> courant. Ensuite, ce fichier donne l'instantané courant, le
+schéma (<span class="docutils literal">start_time</span> porte l'identifiant 2) et le partitionnement (le jour de la colonne 2, nommé
+<span class="docutils literal">start_day</span>). Puis la liste de manifestes donne les 12 manifestes, un par mois, avec l'intervalle
+de leurs partitions : le moteur écarte les 11 autres mois sans les ouvrir. Enfin, le manifeste de
+mars donne une ligne par fichier, et seule la ligne du 1er mars passe le filtre : le moteur ouvre un
+seul fichier Parquet. Au TP 2, <span class="docutils literal">trips.metadata_location</span> dans PyIceberg, puis les tables de
+métadonnées de Trino <span class="docutils literal">trips$snapshots</span>, <span class="docutils literal">trips$manifests</span> et <span class="docutils literal">trips$files</span>, montrent chacun de
+ces niveaux.</p>
+</section>
+<section id="un-manifeste-une-ligne-par-fichier-de-donnees">
+<h3>Un manifeste : une ligne par fichier de données</h3>
+<p>Un manifeste représente un fichier Avro, dans le dossier <span class="docutils literal">metadata/</span> : une ligne par fichier de
+données, et non par ligne de trajet. Pour chaque fichier, le manifeste donne son chemin, son format,
+sa valeur de partition, son nombre de lignes et sa taille ; puis, par colonne, le minimum, le
+maximum et le nombre de valeurs nulles. L'extrait suivant donne des ordres de grandeur, calculés sur
+trois jours produits par le générateur du cours :</p>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 10.0%" />
+<col style="width: 38.0%" />
+<col style="width: 12.0%" />
+<col style="width: 10.0%" />
+<col style="width: 16.0%" />
+<col style="width: 14.0%" />
+</colgroup>
+<thead>
+<tr><th class="head"><p>Statut</p></th>
+<th class="head"><p>Fichier</p></th>
+<th class="head"><p>start_day</p></th>
+<th class="head"><p>Lignes</p></th>
+<th class="head"><p>start_time : min / max</p></th>
+<th class="head"><p>duration_s : min / max</p></th>
+</tr>
+</thead>
+<tbody>
+<tr><td><p>ADDED</p></td>
+<td><p><span class="docutils literal"><span class="pre">data/start_day=2026-03-01/00000-….parquet</span></span></p></td>
+<td><p>2026-03-01</p></td>
+<td><p>76 992</p></td>
+<td><p>00:00:09 / 23:59:56</p></td>
+<td><p>-574 / 427 586</p></td>
+</tr>
+<tr><td><p>ADDED</p></td>
+<td><p><span class="docutils literal"><span class="pre">data/start_day=2026-03-02/00000-….parquet</span></span></p></td>
+<td><p>2026-03-02</p></td>
+<td><p>81 447</p></td>
+<td><p>00:00:01 / 23:59:51</p></td>
+<td><p>-597 / 409 200</p></td>
+</tr>
+<tr><td><p>ADDED</p></td>
+<td><p><span class="docutils literal"><span class="pre">data/start_day=2026-03-03/00000-….parquet</span></span></p></td>
+<td><p>2026-03-03</p></td>
+<td><p>88 327</p></td>
+<td><p>00:00:11 / 23:59:57</p></td>
+<td><p>-571 / 428 213</p></td>
+</tr>
+</tbody>
+</table></div>
+<p>Ainsi, pour la requête du 1er mars, seule la première ligne passe le filtre : le moteur écarte les
+autres fichiers sans les ouvrir. En effet, les minimums et maximums du manifeste jouent, au niveau
+des fichiers, le rôle que le pied de Parquet joue au niveau des groupes de lignes. De plus, ces
+statistiques sont rangées par identifiant de colonne, et non par nom : un renommage ne les touche
+pas. Les durées minimales négatives montrent déjà, dans les métadonnées, les trajets aberrants que
+le TP 4 nettoie.</p>
+<p>Le statut de chaque ligne explique le partage entre instantanés : <span class="docutils literal">ADDED</span> désigne un fichier
+ajouté par cet instantané, <span class="docutils literal">EXISTING</span> un fichier repris d'un instantané précédent, et <span class="docutils literal">DELETED</span>
+un fichier retiré de la table. Un append écrit donc un nouveau manifeste, avec des lignes <span class="docutils literal">ADDED</span>,
+et la liste de manifestes du nouvel instantané reprend les anciens manifestes tels quels. Un
+manifeste peut aussi lister des fichiers de suppression, ceux que Trino écrit pour un <span class="docutils literal">UPDATE</span>. Au
+TP 2, la table de métadonnées <span class="docutils literal">trips$files</span> de Trino montre ces mêmes informations.</p>
+</section>
+<section id="ecrire-de-nouveaux-fichiers-puis-un-seul-pointeur">
+<h3>Écrire : de nouveaux fichiers, puis un seul pointeur</h3>
+<p>Une écriture Iceberg suit quatre étapes :</p>
+<ol class="arabic simple">
+<li><p>écrire les nouveaux fichiers Parquet ;</p></li>
+<li><p>écrire les manifestes et la liste de l'instantané ;</p></li>
+<li><p>écrire un nouveau fichier de métadonnées ;</p></li>
+<li><p>remplacer, dans le catalogue, l'ancien emplacement par le nouveau.</p></li>
+</ol>
+<p>Les étapes 1 à 3 n'écrivent que de nouveaux fichiers, et ne modifient rien d'existant. Seule
+l'étape 4 rend l'écriture visible. Le catalogue accepte le remplacement seulement si le pointeur
+désigne encore l'état lu au début de l'écriture. Par conséquent, un lecteur voit l'ancien état ou
+le nouvel état de la table, jamais un mélange.</p>
+<p>Si deux écritures arrivent en même temps, la première remplace le pointeur, et la seconde voit
+son remplacement refusé : la seconde relit le nouvel état et recommence. Ce mode porte le nom de
+concurrence optimiste : aucun verrou pendant l'écriture, une vérification au moment de valider.</p>
+</section>
+<section id="ce-que-le-pointeur-apporte">
+<h3>Ce que le pointeur apporte</h3>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 22.0%" />
+<col style="width: 40.0%" />
+<col style="width: 38.0%" />
+</colgroup>
+<thead>
+<tr><th class="head"><p>Fonction</p></th>
+<th class="head"><p>Origine</p></th>
+<th class="head"><p>Exemple CityBike</p></th>
+</tr>
+</thead>
+<tbody>
+<tr><td><p>Transactions</p></td>
+<td><p>le remplacement atomique du pointeur</p></td>
+<td><p>le chargement de mars est visible en entier, ou pas du tout</p></td>
+</tr>
+<tr><td><p>Voyage dans le temps</p></td>
+<td><p>les anciens instantanés restent lisibles</p></td>
+<td><p>comparer le chiffre d'affaires avant et après une correction</p></td>
+</tr>
+<tr><td><p>Évolution du schéma</p></td>
+<td><p>les colonnes sont suivies par un identifiant, et non par leur nom</p></td>
+<td><p>ajouter <span class="docutils literal">co2_saved_g</span> sans réécrire un seul fichier</p></td>
+</tr>
+<tr><td><p>Partitionnement caché</p></td>
+<td><p>la partition se calcule à partir d'une colonne : <span class="docutils literal">day(start_time)</span></p></td>
+<td><p>filtrer sur <span class="docutils literal">start_time</span> suffit, sans colonne date à gérer</p></td>
+</tr>
+<tr><td><p>Mises à jour et suppressions</p></td>
+<td><p><span class="docutils literal">UPDATE</span>, <span class="docutils literal">DELETE</span> et <span class="docutils literal">MERGE</span> créent un nouvel instantané</p></td>
+<td><p>effacer les trajets d'un abonné, au titre du RGPD</p></td>
+</tr>
+</tbody>
+</table></div>
+<p>Les anciens instantanés gardent leurs fichiers. Une opération de maintenance, <span class="docutils literal">expire_snapshots</span>,
+supprime les instantanés trop anciens et libère la place. Pour le RGPD, cela ne suffit pas : un
+<span class="docutils literal">DELETE</span> de Trino ajoute seulement un fichier de suppression, et les lignes restent dans les
+fichiers de données. Une équipe est donc censée réécrire d'abord ces fichiers
+(<span class="docutils literal">ALTER TABLE ... EXECUTE optimize</span>), puis expirer les anciens instantanés : sinon, les données
+effacées restent dans le stockage, et lisibles par le voyage dans le temps.</p>
+<p>Delta Lake et Apache Hudi reposent sur la même idée, et les grands moteurs lisent aussi Delta Lake.
+Le cours utilise Iceberg, car son catalogue REST est devenu l'interface commune des moteurs et des
+fournisseurs de cloud.</p>
+</section>
+<section id="le-catalogue-la-seule-piece-partagee">
+<h3>Le catalogue : la seule pièce partagée</h3>
+<p>Historiquement, le catalogue de l'écosystème Hadoop était le metastore de Hive. Aujourd'hui, la
+référence est l'API REST du catalogue Iceberg, que tous les moteurs parlent. Apache Polaris, une
+implémentation open source de cette API créée par Snowflake et Dremio, est devenu projet de
+premier niveau de la fondation Apache en février 2026.</p>
+<p>Au TP 2, le catalogue est une simple base de données PostgreSQL (catalogue JDBC), que PyIceberg,
+Spark et Trino savent lire : une table créée par un moteur est lue par les autres moteurs. Par
+conséquent, un lakehouse sans catalogue ne dispose d'aucun pointeur commun : ni transactions, ni vue
+partagée des tables entre moteurs.</p>
+</section>
+</section>
+<section id="sql-distribue-avec-trino-sql-local-avec-duckdb">
+<h2>SQL distribué avec Trino, SQL local avec DuckDB</h2>
+<section id="trino-du-sql-sans-stockage-propre">
+<h3>Trino : du SQL, sans stockage propre</h3>
+<p>Un moteur SQL ne représente pas forcément une base de données qui stocke ses données. Trino ne
+stocke rien : un coordinateur analyse la requête, construit le plan et répartit le travail ; des
+workers lisent les fichiers en parallèle et échangent les résultats intermédiaires en mémoire. Des
+connecteurs donnent accès à chaque source, Iceberg, PostgreSQL, Kafka ou Cassandra, et une même
+requête peut joindre une table Iceberg et une table PostgreSQL. Ainsi, Trino représente seulement la
+partie calcul d'une base de données, séparée du stockage.</p>
+<p>Trino descend de Presto, créé chez Facebook en 2012 ; le projet a pris le nom de Trino en 2020.</p>
+</section>
+<section id="la-requete-citybike-et-les-donnees-jamais-lues">
+<h3>La requête CityBike, et les données jamais lues</h3>
+<pre class="code sql literal-block"><code><span class="k">SELECT</span><span class="w"> </span><span class="n">hour</span><span class="p">(</span><span class="n">start_time</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">heure</span><span class="p">,</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">trajets</span><span class="w">
+</span><span class="k">FROM</span><span class="w"> </span><span class="n">iceberg</span><span class="p">.</span><span class="n">citybike</span><span class="p">.</span><span class="n">trips</span><span class="w">
+</span><span class="k">WHERE</span><span class="w"> </span><span class="n">start_time</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="k">TIMESTAMP</span><span class="w"> </span><span class="s1">'2026-03-01 00:00:00'</span><span class="w">
+  </span><span class="k">AND</span><span class="w"> </span><span class="n">start_time</span><span class="w"> </span><span class="o">&lt;</span><span class="w">  </span><span class="k">TIMESTAMP</span><span class="w"> </span><span class="s1">'2026-03-02 00:00:00'</span><span class="w">
+</span><span class="k">GROUP</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="mi">1</span><span class="w">
+</span><span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></code></pre>
+<p>Ainsi, chaque mécanisme vu depuis le début de la séance retire une part de la lecture, avant que la
+requête ne lise un seul octet de données :</p>
+<ol class="arabic simple">
+<li><p><strong>les partitions</strong> : les manifestes donnent un seul jour sur 365 ;</p></li>
+<li><p><strong>les fichiers</strong> : les statistiques des manifestes écartent les autres fichiers ;</p></li>
+<li><p><strong>les groupes de lignes</strong> : les minimums et maximums du pied Parquet écartent les groupes
+inutiles ;</p></li>
+<li><p><strong>les colonnes</strong> : seule <span class="docutils literal">start_time</span> est lue, car <span class="docutils literal"><span class="pre">count(*)</span></span> ne lit aucune valeur.</p></li>
+</ol>
+<p>Après une correction des prix, l'équipe compare les deux versions de la table avec le voyage dans
+le temps ; l'identifiant de l'instantané se lit dans la table <span class="docutils literal">trips$snapshots</span> :</p>
+<pre class="code sql literal-block"><code><span class="k">SELECT</span><span class="w"> </span><span class="k">sum</span><span class="p">(</span><span class="n">price_eur</span><span class="p">)</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">iceberg</span><span class="p">.</span><span class="n">citybike</span><span class="p">.</span><span class="n">trips</span><span class="w"> </span><span class="k">FOR</span><span class="w"> </span><span class="k">VERSION</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="k">OF</span><span class="w"> </span><span class="mi">4528113001</span><span class="p">;</span><span class="w">
+</span><span class="k">SELECT</span><span class="w"> </span><span class="k">sum</span><span class="p">(</span><span class="n">price_eur</span><span class="p">)</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">iceberg</span><span class="p">.</span><span class="n">citybike</span><span class="p">.</span><span class="n">trips</span><span class="p">;</span></code></pre>
+</section>
+<section id="trino-vu-par-son-interface">
+<h3>Trino, vu par son interface</h3>
+<p>L'interface web de Trino (<a class="reference external" href="http://localhost:8080">http://localhost:8080</a>) représente la vue du coordinateur : elle montre
+tout le cluster, et les requêtes de tous les utilisateurs. Sans authentification, comme au TP,
+n'importe quel nom d'utilisateur ouvre l'interface, sans mot de passe.</p>
+<p>La page d'accueil montre d'abord l'état du cluster, mis à jour en direct : les requêtes en cours
+(<em>Running queries</em>), en attente (<em>Queued queries</em>), les workers actifs (<em>Active workers</em>), les
+lignes traitées par seconde (<em>Rows/sec</em>) et la mémoire réservée (<em>Reserved memory</em>). Ainsi, des
+requêtes en attente signalent un cluster saturé, et non une requête mal écrite. Au TP, <em>Active
+workers</em> vaut 1, car un seul conteneur joue à la fois le coordinateur et le worker. Ensuite, la
+page liste les requêtes, avec leur utilisateur (<span class="docutils literal">citybike</span> pour le notebook), leur état et leur
+texte SQL.</p>
+<p>Un clic sur une requête ouvre sa page :</p>
+<ul class="simple">
+<li><p><strong>Overview</strong> : l'utilisateur, la durée, les splits terminés, puis les lignes et les octets lus
+(<em>Input</em>) ;</p></li>
+<li><p><strong>Live plan</strong> : les étapes (<em>stages</em>) et leurs opérateurs, lecture de la table, agrégation, tri,
+échanges entre workers, dessinés pendant l'exécution ;</p></li>
+<li><p><strong>Splits</strong> : un split représente un fichier de données, ou un morceau d'un gros fichier, confié
+à un worker ; le mot a le même sens qu'en séance 2, une part de l'entrée pour une tâche.</p></li>
+</ul>
+<p>Par exemple, la requête du 1er mars et la même requête sans filtre rendent chacune 24 lignes, une
+par heure. Cependant, les lignes lues passent d'une journée à toute l'année, et le nombre de splits
+suit. Ainsi, l'interface rend visibles les données jamais lues, pour toutes les requêtes du
+cluster ; <span class="docutils literal">EXPLAIN ANALYZE</span> donne les mêmes chiffres pour une seule requête, dans le notebook.</p>
+</section>
+<section id="duckdb-du-sql-dans-le-processus-python">
+<h3>DuckDB : du SQL dans le processus Python</h3>
+<p>DuckDB est un moteur SQL en colonnes qui tourne dans le processus Python, sur une seule machine,
+sans serveur à installer. DuckDB applique les mêmes idées que Trino, colonnes, statistiques et
+partitions, mais sans réseau. Ainsi, DuckDB convient jusqu'à quelques dizaines de gigaoctets, pour
+explorer un échantillon ou tester une requête.</p>
+<pre class="code python literal-block"><code><span class="kn">import</span><span class="w"> </span><span class="nn">duckdb</span><span class="w">
+
+</span><span class="n">duckdb</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="s2">&quot;&quot;&quot;
+    SELECT user_type, avg(duration_s)
+    FROM 'trips_2026-03.parquet'
+    GROUP BY user_type
+&quot;&quot;&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">df</span><span class="p">()</span></code></pre>
+<p>Cependant, DuckDB ne partage rien entre plusieurs utilisateurs : chaque processus Python a son
+propre moteur.</p>
+</section>
+<section id="quel-outil-pour-quel-besoin">
+<h3>Quel outil pour quel besoin ?</h3>
+<div class="tw"><table>
+<colgroup>
+<col style="width: 70.0%" />
+<col style="width: 30.0%" />
+</colgroup>
+<thead>
+<tr><th class="head"><p>Besoin</p></th>
+<th class="head"><p>Outil</p></th>
+</tr>
+</thead>
+<tbody>
+<tr><td><p>Explorer un fichier ou un échantillon sur son portable</p></td>
+<td><p>DuckDB</p></td>
+</tr>
+<tr><td><p>Requêtes SQL interactives sur des téraoctets partagés par une équipe</p></td>
+<td><p>Trino</p></td>
+</tr>
+<tr><td><p>Transformations lourdes, apprentissage automatique, flux</p></td>
+<td><p>Spark (modules 5 à 8)</p></td>
+</tr>
+</tbody>
+</table></div>
+<p>Ainsi, les trois moteurs lisent les mêmes tables Iceberg : choisir un moteur ne revient plus à
+choisir où ranger les données.</p>
+</section>
+</section>
+<section id="cas-reel-netflix-et-apache-iceberg">
+<h2>Cas réel : Netflix et Apache Iceberg</h2>
+<p>Netflix analysait ses données dans des tables Hive, sur Amazon S3, avec plusieurs moteurs. Lister
+des milliers de dossiers à chaque requête prenait du temps, et des écritures concurrentes
+donnaient des résultats incohérents. En 2017, Ryan Blue et Dan Weeks conçoivent Iceberg pour
+suivre les fichiers dans des métadonnées, et non dans l'arborescence. Netflix confie Iceberg à la
+fondation Apache en 2018, et Iceberg devient projet de premier niveau en 2020.</p>
+<p>La leçon : le goulot d'étranglement était la gestion des métadonnées, et non la puissance de
+calcul. Ainsi, ajouter des machines n'aurait rien changé. De plus, comme Yahoo! en séance 2, une
+entreprise a résolu son propre problème, puis a confié la solution à la fondation Apache, et la
+solution est devenue un standard.</p>
+</section>
+<section id="a-retenir">
+<h2>À retenir</h2>
+<ol class="arabic simple">
+<li><p>Le stockage objet sépare le stockage du calcul : les données restent, et les moteurs s'allument
+seulement pour calculer.</p></li>
+<li><p>Parquet range les valeurs par colonne, en groupes de lignes avec minimum et maximum : on lit
+moins, et on saute les groupes inutiles quand les données sont rangées selon la colonne filtrée.</p></li>
+<li><p>On partitionne par une colonne souvent filtrée et peu variée, en visant des fichiers de 128 Mo
+à 1 Go.</p></li>
+<li><p>Iceberg fait d'un dossier de fichiers une table : un pointeur remplacé en une seule opération
+apporte transactions et historique ; Trino et DuckDB lisent ces tables en SQL.</p></li>
+</ol>
+</section>
+<section id="quiz">
+<h2>Quiz</h2>
+<ol class="arabic simple">
+<li><p>Le <em>predicate pushdown</em> de Parquet repose sur : <span class="choice">(a) les index B-tree ;</span> <span class="choice">(b) le tri du fichier ;</span>
+<span class="choice">(c) les minimums et maximums par groupe de lignes ;</span> <span class="choice">(d) la compression.</span></p></li>
+<li><p>Le stockage objet se distingue de HDFS par : <span class="choice">(a) la séparation du stockage et du calcul ;</span>
+<span class="choice">(b) l'absence de réplication ;</span> <span class="choice">(c) les blocs de 128 Mo ;</span> <span class="choice">(d) le NameNode.</span></p></li>
+<li><p>Dans Iceberg, l'atomicité d'une écriture vient : <span class="choice">(a) d'un verrou sur chaque fichier ;</span> <span class="choice">(b) de
+la réplication ;</span> <span class="choice">(c) de Parquet ;</span> <span class="choice">(d) du remplacement du pointeur de métadonnées dans le
+catalogue.</span></p></li>
+<li><p>Trino : <span class="choice">(a) stocke les données ;</span> <span class="choice">(b) exécute du SQL distribué sur des sources externes ;</span>
+<span class="choice">(c) remplace Kafka ;</span> <span class="choice">(d) tourne dans le processus Python.</span></p></li>
+<li><p>Une bonne colonne de partitionnement : <span class="choice">(a) l'identifiant d'utilisateur ;</span> <span class="choice">(b) le prix ;</span> <span class="choice">(c) la
+durée exacte ;</span> <span class="choice">(d) le jour.</span></p></li>
+</ol>
+<details><summary>Corrigé</summary><div class="dd-body">
+<ol class="arabic simple">
+<li><p><strong>(c)</strong> Le moteur lit les minimums et maximums dans le pied du fichier avant les données. Ces
+statistiques servent seulement si les données sont rangées selon la colonne filtrée.</p></li>
+<li><p><strong>(a)</strong> Le stockage objet est répliqué lui aussi, par le fournisseur ; la différence tient à
+la séparation du stockage et du calcul.</p></li>
+<li><p><strong>(d)</strong> Les fichiers eux-mêmes ne sont jamais modifiés : seul le pointeur change.</p></li>
+<li><p><strong>(b)</strong> Trino ne stocke rien ; DuckDB, au contraire, tourne dans le processus Python.</p></li>
+<li><p><strong>(d)</strong> Le jour est souvent filtré, et compte peu de valeurs : 365 par an.</p></li>
+</ol>
+<p>Une erreur ? La question 1 renvoie à la partie sur Parquet, la question 2 au stockage objet, la
+question 3 à Iceberg, la question 4 à Trino, et la question 5 au partitionnement.</p>
+</div></details>
+</section>
+</main></div>
+<script>
+addEventListener('beforeprint',()=>document.querySelectorAll('details').forEach(d=>d.open=true));
+const L=[...document.querySelectorAll('nav a')];
+const o=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){L.forEach(a=>a.classList.toggle('on',a.hash=='#'+e.target.id))}}),{rootMargin:'0px 0px -70% 0px'});
+document.querySelectorAll('main>section').forEach(s=>o.observe(s));
+</script></body></html>
